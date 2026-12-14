@@ -4,6 +4,9 @@ from contextlib import contextmanager
 
 DB_PATH = os.environ.get("SDR_DB", "data/sdr.db")
 
+# Auto-create parent dir if needed (for Railway volume mount)
+os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
+
 def connect():
     os.makedirs(os.path.dirname(DB_PATH) or ".", exist_ok=True)
     conn = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None)

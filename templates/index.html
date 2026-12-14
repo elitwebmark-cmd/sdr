@@ -18,6 +18,7 @@
   <label><input type="checkbox" name="has_phone" value="1" {% if params.has_phone=='1' %}checked{% endif %}> Є телефон</label>
   <label><input type="checkbox" name="has_email" value="1" {% if params.has_email=='1' %}checked{% endif %}> Є email</label>
   <label><input type="checkbox" name="has_domain" value="1" {% if params.has_domain=='1' %}checked{% endif %}> Є домен</label>
+  <label><input type="checkbox" name="only_merged" value="1" {% if params.only_merged=='1' %}checked{% endif %}> Лише об'єднані</label>
 </div>
 <div class="btnrow">
 <button type="submit" class="btn primary">🔎 Шукати</button>
@@ -31,13 +32,13 @@
 <div class="scrollx">
 <table class="t">
 <thead><tr>
-<th>Система</th><th>Воронка</th><th>Домен</th><th>Назва / Контакт</th>
+<th>Системи</th><th>Воронка</th><th>Домен</th><th>Назва / Контакт</th>
 <th>Телефон</th><th>Email</th><th>ICP</th><th>Стадія</th><th>Створено</th><th>Власник</th><th></th>
 </tr></thead>
 <tbody>
 {% for r in rows %}
 <tr>
-<td><span class="pill {{ r.source_system }}">{{ r.source_system }}</span></td>
+<td>{% for src in (r.sources or r.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if r.merged_from and r.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:1px 5px;font-size:9px;font-weight:900;margin-left:2px;" title="Злито з {{ r.merged_from }} записів">×{{ r.merged_from }}</span>{% endif %}</td>
 <td style="font-size:10px;">{{ r.pipeline|truncate(28) }}</td>
 <td>{% if r.domain %}<a href="https://{{ r.domain }}" target="_blank" style="color:#5A3F8C;font-weight:800;">{{ r.domain }}</a>{% endif %}</td>
 <td><b>{{ r.deal_name|truncate(50) }}</b>{% if r.contact_name %}<br><span style="font-size:10px;color:#5A5A5A;">👤 {{ r.contact_name|truncate(40) }}</span>{% endif %}</td>

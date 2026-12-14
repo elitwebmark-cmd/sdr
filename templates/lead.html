@@ -7,7 +7,7 @@
 <h2 style="margin-top:14px;">🎯 {{ row.deal_name or row.domain or 'Лід' }}</h2>
 
 <dl class="lead-grid">
-<dt>Система</dt><dd><span class="pill {{ row.source_system }}">{{ row.source_system }}</span></dd>
+<dt>Системи</dt><dd>{% for src in (row.sources or row.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if row.merged_from and row.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:2px 8px;font-size:11px;font-weight:900;">Злито з {{ row.merged_from }} записів</span>{% endif %}</dd>
 <dt>Воронка</dt><dd>{{ row.pipeline }}</dd>
 <dt>Стадія</dt><dd>{{ row.stage }}</dd>
 <dt>Статус</dt><dd><span class="pill {{ row.status }}">{{ row.status }}</span></dd>
@@ -25,7 +25,7 @@
 <dt>👤 Власник</dt><dd>{{ row.owner }}</dd>
 <dt>📅 Створено</dt><dd>{{ row.created_date }}</dd>
 <dt>📅 Закрито</dt><dd>{{ row.closed_date }}</dd>
-<dt>🆔 Original ID</dt><dd style="font-family:monospace;">{{ row.external_id }}</dd>
+<dt>🆔 Original IDs</dt><dd style="font-family:monospace;font-size:11px;">{{ row.original_ids or row.external_id }}</dd>
 <dt>📝 Нотатки</dt><dd style="white-space:pre-wrap;font-size:12px;">{{ row.notes }}</dd>
 </dl>
 </div>

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Адмін · SDR{% endblock %}
+{% block subtitle %}Керування базою · {{ total }} лідів{% endblock %}
+{% block body %}
+
+{% if msg %}<div style="background:#FEDA47;color:#000;padding:12px 16px;margin-top:14px;font-weight:800;">✓ {{ msg }}</div>{% endif %}
+
+<div class="card"><h2>📁 Файли в data/raw/</h2>
+<p style="font-size:12px;color:#5A5A5A;margin-bottom:12px;">
+  Завантажте xlsx вивантаження з HubSpot, Kommo, DRP. Назви файлів мають містити <code>hubspot</code>, <code>kommo</code> або <code>drp</code> для автоматичного розпізнавання.
+</p>
+
+<form method="post" action="/admin/upload" enctype="multipart/form-data" style="margin-bottom:16px;">
+  <input type="file" name="file" accept=".xlsx" required style="padding:8px;border:2px solid #000;font-family:inherit;">
+  <button type="submit" class="btn primary">⬆ Завантажити</button>
+</form>
+
+{% if files %}
+<table class="t">
+<thead><tr><th>Файл</th><th class="num">Розмір</th><th></th></tr></thead>
+<tbody>
+{% for f in files %}
+<tr>
+  <td><b>{{ f.name }}</b></td>
+  <td class="num">{{ f.size_mb }} МБ</td>
+  <td><form method="post" action="/admin/delete/{{ f.name }}" style="display:inline;" onsubmit="return confirm('Видалити {{ f.name }}?')"><button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:4px 10px;font-weight:800;cursor:pointer;">✕ Видалити</button></form></td>
+</tr>
+{% endfor %}
+</tbody></table>
+{% else %}<p style="color:#5A5A5A;">Поки немає файлів. Завантажте xlsx.</p>{% endif %}
+</div>
+
+<div class="card"><h2>🚀 Імпорт</h2>
+<p style="font-size:12px;color:#5A5A5A;margin-bottom:12px;">
+  Запускає <b>ingest.py</b> (обробка всіх файлів з data/raw/) + <b>dedupe.py</b> (злиття дублікатів по домену). Процес може зайняти 2-5 хвилин на 30к+ лідів.
+</p>
+<form method="post" action="/admin/ingest" style="display:inline;" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='⏳ Обробка (не закривай вкладку)...'">
+  <button type="submit" class="btn success">▶ Запустити імпорт + дедуп</button>
+</form>
+<form method="post" action="/admin/clear" style="display:inline;margin-left:8px;" onsubmit="return confirm('Видалити ВСІ ліди з бази?')">
+  <button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:10px 18px;font-weight:800;font-size:12px;text-transform:uppercase;cursor:pointer;font-family:inherit;">🗑 Очистити базу</button>
+</form>
+</div>
+
+<div class="card"><h2>📊 Поточна база</h2>
+{% if by_src %}
+<table class="t">
+<thead><tr><th>Система</th><th class="num">Лідів</th></tr></thead>
+<tbody>
+{% for s in by_src %}
+<tr><td><span class="pill {{ s.source_system }}">{{ s.source_system }}</span></td><td class="num" style="font-weight:900;">{{ s.n }}</td></tr>
+{% endfor %}
+<tr style="background:#5A3F8C;color:#fff;font-weight:900;"><td>РАЗОМ</td><td class="num">{{ total }}</td></tr>
+</tbody></table>
+{% else %}<p style="color:#5A5A5A;">База порожня — завантаж файли і натисни «Запустити імпорт».</p>{% endif %}
+</div>
+
+{% endblock %}

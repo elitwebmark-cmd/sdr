@@ -1,15 +1,33 @@
 """SDR contact base — web UI (FastAPI + Jinja2 + SQLite)."""
-import io, os
-from fastapi import FastAPI, Request, Query
-from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
+import io, os, secrets, shutil
+from fastapi import FastAPI, Request, Query, UploadFile, File, Depends, HTTPException
+from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from fastapi.security import HTTPBasic, HTTPBasicCredentials
 import db
 
 app = FastAPI(title="Elit-Web · SDR база")
 templates = Jinja2Templates(directory="templates")
 if os.path.isdir("static"):
     app.mount("/static", StaticFiles(directory="static"), name="static")
+
+# ============== AUTH ==============
+security = HTTPBasic()
+AUTH_USER = os.environ.get("SDR_USER", "admin")
+AUTH_PASS = os.environ.get("SDR_PASS", "")
+
+def auth(creds: HTTPBasicCredentials = Depends(security)):
+    """HTTP Basic auth. Set SDR_USER + SDR_PASS env vars to enable.
+    If SDR_PASS empty, auth is disabled (local dev)."""
+    if not AUTH_PASS:
+        return creds.username
+    ok_user = secrets.compare_digest(creds.username, AUTH_USER)
+    ok_pass = secrets.compare_digest(creds.password, AUTH_PASS)
+    if not (ok_user and ok_pass):
+        raise HTTPException(status_code=401, detail="Unauthorized",
+                            headers={"WWW-Authenticate": "Basic"})
+    return creds.username
 
 # ============== SEARCH ==============
 def build_query(params):
@@ -51,23 +69,28 @@ def build_query(params):
     if has_domain == "1":
         where.append("domain IS NOT NULL AND domain != ''")
 
+    only_merged = params.get("only_merged")
+    if only_merged == "1":
+        where.append("merged_from > 1")
+
     sql_where = (" WHERE " + " AND ".join(where)) if where else ""
     return sql_where, args
 
 
 # ============== ROUTES ==============
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request,
+async def index(request: Request, _user: str = Depends(auth),
                 q: str = "", source_system: str = "", pipeline: str = "",
                 stage: str = "", icp: str = "", owner: str = "", quality: str = "",
                 date_from: str = "", date_to: str = "",
-                has_phone: str = "", has_email: str = "", has_domain: str = "",
+                has_phone: str = "", has_email: str = "", has_domain: str = "", only_merged: str = "",
                 page: int = 1, per_page: int = 50):
     params = {
         "q": q, "source_system": source_system, "pipeline": pipeline, "stage": stage,
         "icp": icp, "owner": owner, "quality": quality,
         "date_from": date_from, "date_to": date_to,
         "has_phone": has_phone, "has_email": has_email, "has_domain": has_domain,
+        "only_merged": only_merged,
     }
     sql_where, args = build_query(params)
 
@@ -96,7 +119,7 @@ async def index(request: Request,
 
 
 @app.get("/lead/{lead_id}", response_class=HTMLResponse)
-async def lead_detail(request: Request, lead_id: int):
+async def lead_detail(request: Request, lead_id: int, _user: str = Depends(auth)):
     row = db.one("SELECT * FROM leads WHERE id = ?", (lead_id,))
     if not row:
         return HTMLResponse("Лід не знайдено", status_code=404)
@@ -104,15 +127,17 @@ async def lead_detail(request: Request, lead_id: int):
 
 
 @app.get("/export.xlsx")
-async def export_xlsx(q: str = "", source_system: str = "", pipeline: str = "",
+async def export_xlsx(_user: str = Depends(auth),
+                      q: str = "", source_system: str = "", pipeline: str = "",
                       stage: str = "", icp: str = "", owner: str = "", quality: str = "",
                       date_from: str = "", date_to: str = "",
-                      has_phone: str = "", has_email: str = "", has_domain: str = ""):
+                      has_phone: str = "", has_email: str = "", has_domain: str = "", only_merged: str = ""):
     params = {
         "q": q, "source_system": source_system, "pipeline": pipeline, "stage": stage,
         "icp": icp, "owner": owner, "quality": quality,
         "date_from": date_from, "date_to": date_to,
         "has_phone": has_phone, "has_email": has_email, "has_domain": has_domain,
+        "only_merged": only_merged,
     }
     sql_where, args = build_query(params)
     rows = db.query(f"SELECT * FROM leads {sql_where} ORDER BY created_date DESC", args)
@@ -122,12 +147,12 @@ async def export_xlsx(q: str = "", source_system: str = "", pipeline: str = "",
     wb = Workbook()
     ws = wb.active
     ws.title = "SDR база"
-    cols = ['source_system','pipeline','stage','domain','deal_name','company',
+    cols = ['sources','pipeline','stage','domain','deal_name','company',
             'contact_name','phone','email','owner','icp','service','source','quality',
-            'budget','status','created_date','closed_date','notes','external_id']
-    labels = ['Source','Воронка','Стадія','Домен','Назва угоди','Компанія','Контакт',
+            'budget','status','created_date','closed_date','merged_from','notes','original_ids']
+    labels = ['Системи','Воронка','Стадія','Домен','Назва угоди','Компанія','Контакт',
               'Телефон','Email','Власник','ICP','Послуга','Канал','Якість','Бюджет',
-              'Статус','Створено','Закрито','Нотатки','ID']
+              'Статус','Створено','Закрито','Злито','Нотатки','ID']
     hf = Font(bold=True, color='FFFFFF')
     hfill = PatternFill('solid', fgColor='5A3F8C')
     for ci, lab in enumerate(labels, 1):
@@ -153,6 +178,54 @@ async def export_xlsx(q: str = "", source_system: str = "", pipeline: str = "",
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'})
 
+
+# ============== ADMIN ==============
+RAW_DIR = os.environ.get("SDR_RAW", "data/raw")
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_page(request: Request, _user: str = Depends(auth), msg: str = ""):
+    os.makedirs(RAW_DIR, exist_ok=True)
+    files = []
+    for f in sorted(os.listdir(RAW_DIR)):
+        p = os.path.join(RAW_DIR, f)
+        if os.path.isfile(p):
+            files.append({"name": f, "size_mb": round(os.path.getsize(p)/1024/1024, 2)})
+    total = db.one("SELECT COUNT(*) as n FROM leads")['n']
+    by_src = db.query("SELECT source_system, COUNT(*) as n FROM leads GROUP BY source_system ORDER BY n DESC")
+    return templates.TemplateResponse("admin.html", {
+        "request": request, "files": files, "total": total, "by_src": by_src, "msg": msg
+    })
+
+@app.post("/admin/upload")
+async def admin_upload(file: UploadFile = File(...), _user: str = Depends(auth)):
+    os.makedirs(RAW_DIR, exist_ok=True)
+    dest = os.path.join(RAW_DIR, file.filename)
+    with open(dest, "wb") as f:
+        shutil.copyfileobj(file.file, f)
+    size_mb = round(os.path.getsize(dest)/1024/1024, 2)
+    return RedirectResponse(f"/admin?msg=Uploaded+{file.filename}+({size_mb}+MB)", status_code=303)
+
+@app.post("/admin/delete/{filename}")
+async def admin_delete(filename: str, _user: str = Depends(auth)):
+    p = os.path.join(RAW_DIR, filename)
+    if os.path.isfile(p):
+        os.remove(p)
+    return RedirectResponse(f"/admin?msg=Deleted+{filename}", status_code=303)
+
+@app.post("/admin/ingest")
+async def admin_ingest(_user: str = Depends(auth)):
+    """Trigger ingest+dedupe. Runs synchronously — may take minutes."""
+    import ingest
+    ingest.run()
+    total = db.one("SELECT COUNT(*) as n FROM leads")['n']
+    return RedirectResponse(f"/admin?msg=Ingest+complete:+{total}+leads", status_code=303)
+
+@app.post("/admin/clear")
+async def admin_clear(_user: str = Depends(auth)):
+    """Clear all leads (use before re-importing)."""
+    db.execute("DELETE FROM leads")
+    db.execute("DELETE FROM leads_fts")
+    return RedirectResponse("/admin?msg=Database+cleared", status_code=303)
 
 @app.get("/api/stats")
 async def api_stats():

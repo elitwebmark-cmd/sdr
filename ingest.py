@@ -231,6 +231,9 @@ def run():
     print(f"\n✅ Imported {total} leads total:")
     for s in by_src:
         print(f"   {s['source_system']}: {s['n']}")
+    print("\nRunning dedupe...")
+    import dedupe
+    dedupe.run()
 
 if __name__ == '__main__':
     run()
