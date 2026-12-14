@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="UTF-8"><title>{% block title %}Elit-Web · SDR{% endblock %}</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Mulish',sans-serif;background:#F4F4F6;color:#000}
+.wrap{max-width:1600px;margin:0 auto;padding:16px}
+header.hero{background:#5A3F8C;color:#fff;padding:18px 24px;border-left:8px solid #FEDA47;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header.hero h1{font-size:22px;font-weight:900;text-transform:uppercase}
+header.hero h1 .a{color:#FEDA47}
+header.hero .stats{font-size:12px;color:rgba(255,255,255,0.85)}
+header.hero a{color:#FEDA47;text-decoration:none;font-weight:800;margin-left:14px}
+.card{background:#fff;padding:14px 18px;margin-top:14px;border-top:4px solid #5A3F8C}
+.card h2{font-size:14px;font-weight:900;text-transform:uppercase;margin-bottom:10px}
+.filters{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.filters label{display:flex;flex-direction:column;font-size:10px;font-weight:800;text-transform:uppercase;color:#5A5A5A}
+.filters input,.filters select{margin-top:4px;padding:8px 10px;font-family:inherit;font-weight:700;font-size:12px;border:2px solid #000;background:#fff}
+.filters input[type="search"]{grid-column:span 2}
+.flags{display:flex;gap:16px;align-items:center;margin-top:10px;font-size:12px;font-weight:700}
+.flags label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.btnrow{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:10px 18px;font-weight:800;text-transform:uppercase;font-size:12px;border:0;cursor:pointer;background:#000;color:#fff;font-family:inherit;text-decoration:none;display:inline-block}
+.btn.primary{background:#5A3F8C}
+.btn.success{background:#0F6E56}
+.btn.ghost{background:#DCDCDC;color:#000}
+table.t{width:100%;border-collapse:collapse;font-size:12px}
+table.t th{background:#000;color:#fff;text-align:left;padding:8px;font-size:10px;text-transform:uppercase;position:sticky;top:0}
+table.t th.num,table.t td.num{text-align:right}
+table.t td{padding:8px;border-bottom:1px solid #EDEDED;vertical-align:top}
+table.t tr:hover{background:#FAF8FE}
+.pill{display:inline-block;padding:2px 7px;font-size:10px;font-weight:800;color:#fff}
+.pill.hubspot{background:#FE391F}
+.pill.kommo{background:#5A3F8C}
+.pill.drp_full{background:#856404}
+.pill.closed{background:#9F2D26}
+.pill.open{background:#0F6E56}
+.scrollx{overflow-x:auto;background:#fff;max-height:70vh;overflow-y:auto}
+.pager{display:flex;gap:8px;justify-content:center;align-items:center;margin-top:16px;font-size:12px}
+.pager a,.pager .cur{padding:6px 12px;background:#fff;color:#000;text-decoration:none;font-weight:800;border:1px solid #CCC}
+.pager .cur{background:#5A3F8C;color:#fff;border-color:#5A3F8C}
+.pager .disabled{opacity:0.4;pointer-events:none}
+.lead-grid{display:grid;grid-template-columns:150px 1fr;gap:10px 16px;font-size:13px}
+.lead-grid dt{font-weight:800;color:#5A5A5A;font-size:11px;text-transform:uppercase;align-self:center}
+.lead-grid dd{font-weight:600}
+.copy{cursor:pointer;color:#5A3F8C;font-weight:800;font-size:10px;margin-left:6px}
+.copy:hover{text-decoration:underline}
+</style></head>
+<body>
+<div class="wrap">
+<header class="hero">
+<div><h1>🎯 <span class="a">SDR</span> · База контактів Elit-Web</h1>
+<div class="stats">{% block subtitle %}{% endblock %}</div></div>
+<nav><a href="/">📋 База</a> <a href="/api/stats" target="_blank">📊 Stats JSON</a></nav>
+</header>
+{% block body %}{% endblock %}
+</div>
+</body></html>

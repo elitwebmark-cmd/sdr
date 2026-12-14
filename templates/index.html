@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}SDR база · {{ total }} лідів{% endblock %}
+{% block subtitle %}<b>{{ total }}</b> лідів знайдено · сторінка {{ page }}/{{ pages }}{% endblock %}
+{% block body %}
+
+<div class="card"><h2>🔍 Фільтри</h2>
+<form method="get" action="/">
+<div class="filters">
+  <label>Пошук (домен / назва / телефон / email)<input type="search" name="q" value="{{ params.q }}" placeholder="shop.com.ua / Ivan / +380..."></label>
+  <label>Система<select name="source_system"><option value="">— всі —</option>{% for s in source_systems %}<option value="{{ s }}" {% if s==params.source_system %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+  <label>Воронка<select name="pipeline"><option value="">— всі —</option>{% for p in pipelines %}<option value="{{ p }}" {% if p==params.pipeline %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+  <label>ICP<select name="icp"><option value="">— всі —</option>{% for i in icps %}<option value="{{ i }}" {% if i==params.icp %}selected{% endif %}>{{ i|truncate(40) }}</option>{% endfor %}</select></label>
+  <label>Власник<select name="owner"><option value="">— всі —</option>{% for o in owners %}<option value="{{ o }}" {% if o==params.owner %}selected{% endif %}>{{ o|truncate(30) }}</option>{% endfor %}</select></label>
+  <label>Дата від<input type="date" name="date_from" value="{{ params.date_from }}"></label>
+  <label>Дата до<input type="date" name="date_to" value="{{ params.date_to }}"></label>
+</div>
+<div class="flags">
+  <label><input type="checkbox" name="has_phone" value="1" {% if params.has_phone=='1' %}checked{% endif %}> Є телефон</label>
+  <label><input type="checkbox" name="has_email" value="1" {% if params.has_email=='1' %}checked{% endif %}> Є email</label>
+  <label><input type="checkbox" name="has_domain" value="1" {% if params.has_domain=='1' %}checked{% endif %}> Є домен</label>
+</div>
+<div class="btnrow">
+<button type="submit" class="btn primary">🔎 Шукати</button>
+<a href="/" class="btn ghost">✕ Скинути</a>
+<a href="/export.xlsx?q={{ params.q|urlencode }}&source_system={{ params.source_system|urlencode }}&pipeline={{ params.pipeline|urlencode }}&icp={{ params.icp|urlencode }}&owner={{ params.owner|urlencode }}&date_from={{ params.date_from }}&date_to={{ params.date_to }}&has_phone={{ params.has_phone }}&has_email={{ params.has_email }}&has_domain={{ params.has_domain }}" class="btn success">⬇ Excel ({{ total }})</a>
+</div>
+</form>
+</div>
+
+<div class="card"><h2>📋 Результати · {{ total }}</h2>
+<div class="scrollx">
+<table class="t">
+<thead><tr>
+<th>Система</th><th>Воронка</th><th>Домен</th><th>Назва / Контакт</th>
+<th>Телефон</th><th>Email</th><th>ICP</th><th>Стадія</th><th>Створено</th><th>Власник</th><th></th>
+</tr></thead>
+<tbody>
+{% for r in rows %}
+<tr>
+<td><span class="pill {{ r.source_system }}">{{ r.source_system }}</span></td>
+<td style="font-size:10px;">{{ r.pipeline|truncate(28) }}</td>
+<td>{% if r.domain %}<a href="https://{{ r.domain }}" target="_blank" style="color:#5A3F8C;font-weight:800;">{{ r.domain }}</a>{% endif %}</td>
+<td><b>{{ r.deal_name|truncate(50) }}</b>{% if r.contact_name %}<br><span style="font-size:10px;color:#5A5A5A;">👤 {{ r.contact_name|truncate(40) }}</span>{% endif %}</td>
+<td style="font-family:monospace;font-size:11px;">{{ r.phone|truncate(30) }}</td>
+<td style="font-family:monospace;font-size:11px;">{{ r.email|truncate(30) }}</td>
+<td style="font-size:10px;">{{ r.icp|truncate(24) }}</td>
+<td style="font-size:10px;">{{ r.stage|truncate(24) }}</td>
+<td style="font-size:10px;">{{ r.created_date[:10] if r.created_date else '' }}</td>
+<td style="font-size:10px;">{{ r.owner|truncate(18) }}</td>
+<td><a href="/lead/{{ r.id }}" style="color:#5A3F8C;font-weight:800;">→</a></td>
+</tr>
+{% endfor %}
+{% if not rows %}<tr><td colspan="11" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
+</tbody></table>
+</div>
+
+{% if pages > 1 %}
+<div class="pager">
+<a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}page={{ page-1 }}" class="{% if page==1 %}disabled{% endif %}">← Попередня</a>
+<span class="cur">{{ page }} / {{ pages }}</span>
+<a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}page={{ page+1 }}" class="{% if page==pages %}disabled{% endif %}">Наступна →</a>
+</div>
+{% endif %}
+</div>
+{% endblock %}
