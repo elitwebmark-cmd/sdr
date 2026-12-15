@@ -174,6 +174,8 @@ async def index(request: Request, _user: dict = Depends(require_user),
         params["_sdr_only_id"] = _user['id']
     sql_where, args = build_query(params)
 
+    # Clamp per_page to safe range
+    per_page = max(10, min(int(per_page), 5000))
     total = db.one(f"SELECT COUNT(*) as n FROM leads {sql_where}", args)['n']
     pages = max(1, (total + per_page - 1) // per_page)
     page = max(1, min(page, pages))

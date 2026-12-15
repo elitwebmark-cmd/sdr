@@ -28,6 +28,15 @@
     {% for code, label, color in statuses %}<option value="{{ code }}" {% if params.workflow_status==code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></label>
   <input type="hidden" name="sort" value="{{ params.sort }}" id="sortField">
+  <label>На сторінку<select name="per_page" onchange="this.form.submit()">
+    <option value="25" {% if per_page==25 %}selected{% endif %}>25</option>
+    <option value="50" {% if per_page==50 %}selected{% endif %}>50</option>
+    <option value="100" {% if per_page==100 %}selected{% endif %}>100</option>
+    <option value="200" {% if per_page==200 %}selected{% endif %}>200</option>
+    <option value="500" {% if per_page==500 %}selected{% endif %}>500</option>
+    <option value="1000" {% if per_page==1000 %}selected{% endif %}>1 000</option>
+    <option value="5000" {% if per_page==5000 %}selected{% endif %}>5 000</option>
+  </select></label>
   <label>Сортування<select name="sort" onchange="this.form.submit()">
     <option value="created" {% if params.sort=='created' %}selected{% endif %}>📅 Створення (нові спершу)</option>
     <option value="traffic" {% if params.sort=='traffic' %}selected{% endif %}>📊 Трафік (найвищий)</option>
@@ -165,9 +174,9 @@ function updateBulk(){
 
 {% if pages > 1 %}
 <div class="pager">
-<a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}page={{ page-1 }}" class="{% if page==1 %}disabled{% endif %}">← Попередня</a>
-<span class="cur">{{ page }} / {{ pages }}</span>
-<a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}page={{ page+1 }}" class="{% if page==pages %}disabled{% endif %}">Наступна →</a>
+<a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}per_page={{ per_page }}&page={{ page-1 }}" class="{% if page==1 %}disabled{% endif %}">← Попередня</a>
+<span class="cur">{{ page }} / {{ pages }} · {{ per_page }}/стор.</span>
+<a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}per_page={{ per_page }}&page={{ page+1 }}" class="{% if page==pages %}disabled{% endif %}">Наступна →</a>
 </div>
 {% endif %}
 </div>
