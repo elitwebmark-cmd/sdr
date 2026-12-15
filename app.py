@@ -184,11 +184,17 @@ async def index(request: Request, _user: dict = Depends(require_user),
         "traffic": "(organic_traffic IS NULL), organic_traffic DESC, id DESC",
         "rank": "(semrush_rank IS NULL OR semrush_rank = 0), semrush_rank ASC, id DESC",
         "domain": "domain ASC",
+        "assigned": "assigned_to IS NULL, assigned_to ASC, id DESC",
+        "status": "workflow_status ASC, id DESC",
+        "last_action": "(last_activity IS NULL), last_activity DESC, id DESC",
+        "remind": "(remind_later IS NULL OR remind_later = ''), remind_later DESC, id DESC",
     }
     order_by = ORDER.get(sort, ORDER["created"])
 
     rows = db.query(f"""
-        SELECT * FROM leads {sql_where}
+        SELECT leads.*,
+               (SELECT MAX(created_at) FROM lead_activities WHERE lead_id = leads.id) as last_activity
+        FROM leads {sql_where}
         ORDER BY {order_by}
         LIMIT ? OFFSET ?
     """, args + [per_page, offset])
@@ -249,12 +255,12 @@ async def export_xlsx(_user: dict = Depends(require_user),
     wb = Workbook()
     ws = wb.active
     ws.title = "SDR база"
-    cols = ['sources','pipeline','stage','domain','organic_traffic','organic_keywords','semrush_rank',
-            'deal_name','company','contact_name','phone','email','owner','icp','service','source','quality',
+    cols = ['sources','pipeline','stage','workflow_status','domain','organic_traffic','organic_keywords','semrush_rank',
+            'deal_name','company','contact_name','phone','email','owner','icp','service','source','quality','remind_later',
             'budget','status','created_date','closed_date','merged_from','notes','original_ids']
-    labels = ['Системи','Воронка','Стадія','Домен','Organic Traffic','Organic KW','Semrush Rank',
-              'Назва угоди','Компанія','Контакт','Телефон','Email','Власник','ICP','Послуга','Канал','Якість','Бюджет',
-              'Статус','Створено','Закрито','Злито','Нотатки','ID']
+    labels = ['Системи','Воронка','Стадія в CRM','SDR статус','Домен','Organic Traffic','Organic KW','Semrush Rank',
+              'Назва угоди','Компанія','Контакт','Телефон','Email','Власник','ICP','Послуга','Канал','Якість','Смикнути?',
+              'Бюджет','Статус','Створено','Закрито','Злито','Нотатки','ID']
     hf = Font(bold=True, color='FFFFFF')
     hfill = PatternFill('solid', fgColor='5A3F8C')
     for ci, lab in enumerate(labels, 1):
@@ -426,6 +432,24 @@ async def admin_assign_filtered(request: Request, _user: dict = Depends(require_
     n = workflow.bulk_assign(ids, int(sdr_id), _user['id'])
     sdr = auth_module.get_user(int(sdr_id))
     return RedirectResponse(f"/?msg=Призначено+{n}+лідів+для+{sdr['name']}", status_code=303)
+
+# ============== DELETE LEADS ==============
+@app.post("/admin/lead/{lead_id}/delete")
+async def admin_delete_lead(lead_id: int, _user: dict = Depends(require_admin)):
+    db.execute("DELETE FROM lead_activities WHERE lead_id = ?", (lead_id,))
+    db.execute("DELETE FROM leads WHERE id = ?", (lead_id,))
+    return RedirectResponse("/?msg=Lead+deleted", status_code=303)
+
+@app.post("/admin/leads/bulk-delete")
+async def admin_bulk_delete(_user: dict = Depends(require_admin),
+                            lead_ids: str = Form(...)):
+    ids = [int(x) for x in lead_ids.split(',') if x.strip().isdigit()]
+    if not ids:
+        return RedirectResponse("/?msg=No+leads+selected", status_code=303)
+    ph = ','.join(['?']*len(ids))
+    db.execute(f"DELETE FROM lead_activities WHERE lead_id IN ({ph})", ids)
+    db.execute(f"DELETE FROM leads WHERE id IN ({ph})", ids)
+    return RedirectResponse(f"/?msg=Deleted+{len(ids)}+leads", status_code=303)
 
 # ============== TOUCHES ==============
 @app.post("/lead/{lead_id}/touch")

@@ -53,7 +53,7 @@ def init_db():
     existing = [r['name'] for r in c.execute("PRAGMA table_info(leads)").fetchall()]
     # Simple TEXT columns
     for col in ('hubspot_id', 'kommo_id', 'sources', 'original_ids', 'enriched_at',
-                'workflow_status', 'priority', 'due_date', 'assigned_at'):
+                'workflow_status', 'priority', 'due_date', 'assigned_at', 'remind_later'):
         if col not in existing:
             c.execute(f"ALTER TABLE leads ADD COLUMN {col} TEXT")
     # Integer / numeric columns
@@ -152,7 +152,7 @@ def bulk_insert(rows):
     if not rows: return 0
     cols = ['external_id','hubspot_id','kommo_id','source_system','pipeline','stage','deal_name','domain','company',
             'contact_name','phone','email','owner','icp','service','source','quality','budget',
-            'status','created_date','closed_date','notes']
+            'status','created_date','closed_date','notes','remind_later']
     placeholders = ','.join(['?']*len(cols))
     sql = f"INSERT INTO leads({','.join(cols)}) VALUES ({placeholders})"
     values = [tuple(r.get(k) for k in cols) for r in rows]

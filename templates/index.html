@@ -27,11 +27,16 @@
     <option value="">— всі —</option>
     {% for code, label, color in statuses %}<option value="{{ code }}" {% if params.workflow_status==code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></label>
-  <label>Сортування<select name="sort">
-    <option value="created" {% if params.sort=='created' %}selected{% endif %}>Створення (нові спершу)</option>
-    <option value="traffic" {% if params.sort=='traffic' %}selected{% endif %}>Трафік (найвищий)</option>
-    <option value="rank" {% if params.sort=='rank' %}selected{% endif %}>Semrush Rank (найкращий)</option>
+  <input type="hidden" name="sort" value="{{ params.sort }}" id="sortField">
+  <label>Сортування<select name="sort" onchange="this.form.submit()">
+    <option value="created" {% if params.sort=='created' %}selected{% endif %}>📅 Створення (нові спершу)</option>
+    <option value="traffic" {% if params.sort=='traffic' %}selected{% endif %}>📊 Трафік (найвищий)</option>
+    <option value="rank" {% if params.sort=='rank' %}selected{% endif %}>Semrush Rank</option>
     <option value="domain" {% if params.sort=='domain' %}selected{% endif %}>Домен (А-Я)</option>
+    <option value="assigned" {% if params.sort=='assigned' %}selected{% endif %}>👤 Призначено (SDR)</option>
+    <option value="status" {% if params.sort=='status' %}selected{% endif %}>🎯 SDR статус</option>
+    <option value="last_action" {% if params.sort=='last_action' %}selected{% endif %}>🕐 Остання дія SDR</option>
+    <option value="remind" {% if params.sort=='remind' %}selected{% endif %}>♻ Reactivate?</option>
   </select></label>
 </div>
 <div class="flags">
@@ -43,7 +48,7 @@
 <div class="btnrow">
 <button type="submit" class="btn primary">🔎 Шукати</button>
 <a href="/" class="btn ghost">✕ Скинути</a>
-<a href="/export.xlsx?q={{ params.q|urlencode }}&source_system={{ params.source_system|urlencode }}&pipeline={{ params.pipeline|urlencode }}&icp={{ params.icp|urlencode }}&owner={{ params.owner|urlencode }}&date_from={{ params.date_from }}&date_to={{ params.date_to }}&has_phone={{ params.has_phone }}&has_email={{ params.has_email }}&has_domain={{ params.has_domain }}" class="btn success">⬇ Excel ({{ total }})</a>
+<a href="/export.xlsx?q={{ params.q|urlencode }}&source_system={{ params.source_system|urlencode }}&pipeline={{ params.pipeline|urlencode }}&icp={{ params.icp|urlencode }}&owner={{ params.owner|urlencode }}&date_from={{ params.date_from }}&date_to={{ params.date_to }}&has_phone={{ params.has_phone }}&has_email={{ params.has_email }}&has_domain={{ params.has_domain }}&assigned_to={{ params.assigned_to|urlencode }}&workflow_status={{ params.workflow_status|urlencode }}" class="btn success">⬇ Excel ({{ total }})</a>
 </div>
 </form>
 </div>
@@ -51,50 +56,75 @@
 <div class="card"><h2>📋 Результати · {{ total }}</h2>
 
 {% if request.state.user.role == 'admin' %}
-<div style="background:#F8F7FA;padding:10px 14px;margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-<form method="post" action="/admin/assign" id="bulkForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+<div style="background:#F8F7FA;padding:12px;margin-bottom:12px;">
+<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+<form method="post" action="/admin/assign" id="bulkForm" style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;">
 <input type="hidden" name="lead_ids" id="bulkLeadIds">
-<b style="font-size:12px;">Обрано: <span id="bulkCount">0</span></b>
-<label style="font-size:10px;font-weight:800;">SDR:
-<select name="sdr_id" required style="padding:4px;font-weight:700;">
+<span style="font-size:12px;font-weight:800;align-self:center;padding:7px 0;">Обрано: <span id="bulkCount" style="color:#5A3F8C;font-size:14px;">0</span></span>
+<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#5A5A5A;display:flex;flex-direction:column;">SDR
+<select name="sdr_id" required style="padding:6px 8px;font-weight:700;border:2px solid #000;background:#fff;">
   <option value="">—</option>
   {% for s in sdrs %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
   <option value="unassign">🗑 Зняти призначення</option>
 </select></label>
-<label style="font-size:10px;font-weight:800;">Пріоритет:
-<select name="priority" style="padding:4px;font-weight:700;">
+<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#5A5A5A;display:flex;flex-direction:column;">Пріоритет
+<select name="priority" style="padding:6px 8px;font-weight:700;border:2px solid #000;background:#fff;">
   <option value="normal">normal</option><option value="high">high</option><option value="urgent">urgent</option>
 </select></label>
-<button type="submit" class="btn primary" style="padding:6px 14px;">📋 Призначити обраних</button>
+<button type="submit" class="btn primary" style="padding:8px 14px;">📋 Призначити</button>
 </form>
-<span style="border-left:1px solid #CCC;height:28px;margin:0 6px;"></span>
-<form method="post" action="/admin/assign-filtered" style="display:flex;gap:8px;align-items:center;" onsubmit="return confirm('Призначити ВСІ {{ total }} лідів за поточним фільтром?')">
-{% for k, v in params.items() %}{% if v and not k.startswith('_') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-<select name="sdr_id" required style="padding:4px;font-weight:700;">
+<form method="post" action="/admin/leads/bulk-delete" style="display:inline;" onsubmit="var n=document.getElementById('bulkCount').textContent; if(n==='0'){alert('Нічого не обрано');return false;} return confirm('Видалити '+n+' обраних лідів? Назавжди.');">
+<input type="hidden" name="lead_ids" id="delLeadIds">
+<button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:8px 14px;font-weight:800;font-size:12px;text-transform:uppercase;cursor:pointer;font-family:inherit;">🗑 Видалити обраних</button>
+</form>
+</div>
+<hr style="border:0;border-top:1px dashed #CCC;margin:10px 0;">
+<form method="post" action="/admin/assign-filtered" style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;" onsubmit="return confirm('Призначити ВСІ {{ total }} лідів (або ліміт) за поточним фільтром?')">
+{% for k, v in params.items() %}{% if v and not k.startswith('_') and k != 'assigned_to' and k != 'sort' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+<span style="font-size:12px;font-weight:800;align-self:center;padding:7px 0;">🎯 Всі за фільтром → SDR:</span>
+<select name="sdr_id" required style="padding:6px 8px;font-weight:700;border:2px solid #000;">
   <option value="">—</option>
   {% for s in sdrs %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
 </select>
-<label style="font-size:10px;font-weight:800;">Макс:<input name="limit" type="number" min="1" max="10000" placeholder="всі" style="width:80px;padding:4px;"></label>
-<button type="submit" class="btn" style="padding:6px 14px;background:#856404;">🎯 Призначити ВСІ за фільтром</button>
+<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#5A5A5A;display:flex;flex-direction:column;">Макс
+<input name="limit" type="number" min="1" max="10000" placeholder="всі" style="width:90px;padding:6px 8px;font-weight:700;border:2px solid #000;"></label>
+<button type="submit" class="btn" style="padding:8px 14px;background:#856404;">🎯 Призначити ({{ total }})</button>
 </form>
 </div>
 {% endif %}
+
+{% macro sortable(code, label) %}
+<a href="#" onclick="document.getElementById('sortField').value='{{ code }}';document.querySelector('form').submit();return false;" style="color:#fff;text-decoration:none;">{{ label }}{% if params.sort == code %} ▼{% endif %}</a>
+{% endmacro %}
 
 <div class="scrollx">
 <table class="t">
 <thead><tr>
 {% if request.state.user.role == 'admin' %}<th><input type="checkbox" id="chkAll" onchange="toggleAll(this)"></th>{% endif %}
-<th>Системи</th><th>Статус</th><th>Призначено</th><th>Домен</th><th class="num">📊 Трафік</th><th>Назва / Контакт</th>
-<th>Телефон</th><th>Email</th><th>ICP</th><th>Стадія</th><th>Створено</th><th>CRM</th><th></th>
+<th>Системи</th>
+<th>{{ sortable('status','Статус') }}</th>
+<th>{{ sortable('assigned','Призначено') }}</th>
+<th>{{ sortable('domain','Домен') }}</th>
+<th class="num">{{ sortable('traffic','📊 Трафік') }}</th>
+<th>Назва / Контакт</th>
+<th>Телефон</th>
+<th>Email</th>
+<th>ICP</th>
+<th>Стадія в CRM</th>
+<th>Reactivate?</th>
+<th>{{ sortable('created','📅 Створено') }}</th>
+<th>{{ sortable('last_action','🕐 Ост. дія SDR') }}</th>
+<th title="Посилання на оригінальну угоду в HubSpot/Kommo">🔗 CRM</th>
+<th></th>
+{% if request.state.user.role == 'admin' %}<th></th>{% endif %}
 </tr></thead>
 <tbody>
 {% for r in rows %}
 <tr>
 {% if request.state.user.role == 'admin' %}<td><input type="checkbox" class="rowChk" value="{{ r.id }}" onchange="updateBulk()"></td>{% endif %}
 <td>{% for src in (r.sources or r.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if r.merged_from and r.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:1px 5px;font-size:9px;font-weight:900;margin-left:2px;" title="Злито з {{ r.merged_from }} записів">×{{ r.merged_from }}</span>{% endif %}</td>
-<td>{% set s = r.workflow_status or 'new' %}<span style="background:{{ status_color.get(s,'#5A5A5A') }};color:#fff;padding:2px 6px;font-size:9px;font-weight:800;">{{ status_label.get(s, s) }}</span>{% if r.priority == 'urgent' %}<br><span style="background:#FE391F;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">🔥 URG</span>{% elif r.priority == 'high' %}<br><span style="background:#856404;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">▲ HI</span>{% endif %}{% if r.due_date %}<br><span style="font-size:9px;color:{% if r.due_date <= '2026-12-15' %}#9F2D26{% else %}#5A5A5A{% endif %};">⏰ {{ r.due_date }}</span>{% endif %}</td>
+<td>{% set s = r.workflow_status or 'new' %}<span style="background:{{ status_color.get(s,'#5A5A5A') }};color:#fff;padding:2px 6px;font-size:9px;font-weight:800;white-space:nowrap;">{{ status_label.get(s, s) }}</span>{% if r.priority == 'urgent' %}<br><span style="background:#FE391F;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">🔥 URG</span>{% elif r.priority == 'high' %}<br><span style="background:#856404;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">▲ HI</span>{% endif %}{% if r.due_date %}<br><span style="font-size:9px;color:#9F2D26;">⏰ {{ r.due_date }}</span>{% endif %}</td>
 <td style="font-size:10px;">{% if r.assigned_to %}{% for s in sdrs %}{% if s.id == r.assigned_to %}<b style="color:#5A3F8C;">{{ s.name }}</b>{% endif %}{% endfor %}{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
-<td style="font-size:10px;">{{ r.pipeline|truncate(28) }}</td>
 <td>{% if r.domain %}<a href="https://{{ r.domain }}" target="_blank" style="color:#5A3F8C;font-weight:800;">{{ r.domain }}</a>{% endif %}</td>
 <td class="num">{% if r.organic_traffic is not none %}<b style="color:{% if r.organic_traffic > 10000 %}#0F6E56{% elif r.organic_traffic > 1000 %}#5A3F8C{% elif r.organic_traffic > 100 %}#856404{% else %}#9F2D26{% endif %};">{{ '{:,}'.format(r.organic_traffic).replace(',',' ') }}</b>{% if r.semrush_rank %}<br><span style="font-size:9px;color:#5A5A5A;">rank {{ '{:,}'.format(r.semrush_rank).replace(',',' ') }}</span>{% endif %}{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
 <td><b>{{ r.deal_name|truncate(50) }}</b>{% if r.contact_name %}<br><span style="font-size:10px;color:#5A5A5A;">👤 {{ r.contact_name|truncate(40) }}</span>{% endif %}</td>
@@ -102,15 +132,24 @@
 <td style="font-family:monospace;font-size:11px;">{{ r.email|truncate(30) }}</td>
 <td style="font-size:10px;">{{ r.icp|truncate(24) }}</td>
 <td style="font-size:10px;">{{ r.stage|truncate(24) }}</td>
-<td style="font-size:10px;">{{ r.created_date[:10] if r.created_date else '' }}</td>
+<td style="text-align:center;font-size:11px;font-weight:800;">
+{% set rl = (r.remind_later or '').lower() %}
+{% if rl in ('да','так','yes','true') %}<span style="background:#0F6E56;color:#fff;padding:2px 8px;">✓ Так</span>
+{% elif rl in ('нет','ні','no','false') %}<span style="background:#9F2D26;color:#fff;padding:2px 8px;">✗ Ні</span>
+{% elif rl %}<span style="font-size:10px;color:#5A5A5A;">{{ rl|truncate(14) }}</span>
+{% else %}<span style="color:#CCC;">—</span>{% endif %}
+</td>
+<td style="font-size:10px;white-space:nowrap;">{{ r.created_date[:10] if r.created_date else '' }}</td>
+<td style="font-size:10px;white-space:nowrap;">{% if r.last_activity %}<b style="color:#0F6E56;">{{ r.last_activity[:10] }}</b>{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
 <td style="white-space:nowrap;">
 {% if r.hubspot_id %}<a href="https://app.hubspot.com/contacts/{{ hubspot_portal }}/record/0-3/{{ r.hubspot_id }}" target="_blank" title="HubSpot deal {{ r.hubspot_id }}" style="display:inline-block;padding:3px 7px;background:#FE391F;color:#fff;text-decoration:none;font-size:10px;font-weight:800;margin-right:3px;">HS</a>{% endif %}
 {% if r.kommo_id %}<a href="https://{{ kommo_subdomain }}.kommo.com/leads/detail/{{ r.kommo_id }}" target="_blank" title="Kommo lead {{ r.kommo_id }}" style="display:inline-block;padding:3px 7px;background:#5A3F8C;color:#fff;text-decoration:none;font-size:10px;font-weight:800;">KM</a>{% endif %}
 </td>
 <td><a href="/lead/{{ r.id }}" style="color:#5A3F8C;font-weight:800;">→</a></td>
+{% if request.state.user.role == 'admin' %}<td><form method="post" action="/admin/lead/{{ r.id }}/delete" style="display:inline;" onsubmit="return confirm('Видалити лід {{ r.domain or r.deal_name|truncate(30) }}?')"><button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:2px 7px;font-weight:900;cursor:pointer;" title="Видалити">✕</button></form></td>{% endif %}
 </tr>
 {% endfor %}
-{% if not rows %}<tr><td colspan="14" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
+{% if not rows %}<tr><td colspan="17" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
 </tbody></table>
 </div>
 
@@ -119,6 +158,7 @@ function toggleAll(cb){document.querySelectorAll('.rowChk').forEach(c=>c.checked
 function updateBulk(){
   var ids=[]; document.querySelectorAll('.rowChk:checked').forEach(c=>ids.push(c.value));
   var f=document.getElementById('bulkLeadIds'); if(f){f.value=ids.join(',');}
+  var d=document.getElementById('delLeadIds'); if(d){d.value=ids.join(',');}
   var cnt=document.getElementById('bulkCount'); if(cnt){cnt.textContent=ids.length;}
 }
 </script>

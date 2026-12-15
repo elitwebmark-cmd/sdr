@@ -42,6 +42,7 @@
 <dt>💼 Послуга</dt><dd>{{ row.service }}</dd>
 <dt>📣 Канал</dt><dd>{{ row.source }}</dd>
 <dt>🔥 Якість</dt><dd>{{ row.quality }}</dd>
+<dt>♻ Смикнути в майб.</dt><dd>{% set rl = (row.remind_later or '').lower() %}{% if rl in ('да','так','yes','true') %}<b style="color:#0F6E56;">✓ Так</b>{% elif rl in ('нет','ні','no','false') %}<b style="color:#9F2D26;">✗ Ні</b>{% elif rl %}{{ rl }}{% else %}<span style="color:#CCC;">—</span>{% endif %}</dd>
 <dt>💰 Бюджет</dt><dd>{{ row.budget }}</dd>
 <dt>👤 Власник</dt><dd>{{ row.owner }}</dd>
 <dt>📅 Створено</dt><dd>{{ row.created_date }}</dd>
