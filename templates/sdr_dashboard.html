@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}SDR dashboard · admin{% endblock %}
+{% block subtitle %}Моніторинг SDR команди · {{ rows|length }} менеджерів{% endblock %}
+{% block body %}
+
+<div class="card">
+<h2>👥 SDR команда · KPI</h2>
+<p style="font-size:11px;color:#5A5A5A;margin-bottom:12px;">Якщо у SDR понад 5 застряглих (без touch > 3 днів) — варто втрутитись.</p>
+<table class="t">
+<thead><tr>
+<th>SDR</th>
+<th class="num">Всього</th>
+<th class="num">Нові</th>
+<th class="num">В роботі</th>
+<th class="num">⏰ На сьогодні</th>
+<th class="num">Мітингів</th>
+<th class="num">Відмов</th>
+<th class="num">Touches/7д</th>
+<th class="num">⚠ Застряглі</th>
+</tr></thead>
+<tbody>
+{% for r in rows %}
+<tr>
+<td class="l"><b>{{ r.sdr.name }}</b></td>
+<td class="num" style="font-weight:800;">{{ r.assigned }}</td>
+<td class="num" style="color:#5A3F8C;">{{ r['new'] }}</td>
+<td class="num" style="color:#856404;">{{ r.in_progress }}</td>
+<td class="num" style="color:{% if r.today_due > 0 %}#FE391F;font-weight:900;{% else %}#5A5A5A;{% endif %}">{{ r.today_due }}</td>
+<td class="num" style="color:#0F6E56;font-weight:800;">{{ r.meetings }}</td>
+<td class="num" style="color:#9F2D26;">{{ r.rejected }}</td>
+<td class="num" style="font-weight:800;">{{ r.touches_week }}</td>
+<td class="num" style="color:{% if r.stuck > 5 %}#9F2D26;font-weight:900;{% elif r.stuck > 0 %}#856404;{% else %}#5A5A5A;{% endif %}">{{ r.stuck }}</td>
+</tr>
+{% endfor %}
+{% if not rows %}<tr><td colspan="9" style="text-align:center;padding:30px;color:#5A5A5A;">Поки немає SDR. Створи в /admin/users.</td></tr>{% endif %}
+</tbody></table>
+</div>
+
+<div class="card">
+<h2>📡 Останні дотики (50)</h2>
+{% if not feed %}<p style="color:#5A5A5A;">Поки немає активності.</p>{% else %}
+<div style="max-height:600px;overflow-y:auto;">
+{% for a in feed %}
+<div style="padding:10px 0;border-bottom:1px solid #EDEDED;display:grid;grid-template-columns:140px 140px 1fr;gap:10px;align-items:start;">
+<div style="font-size:11px;color:#5A5A5A;">{{ a.created_at[:16] }}</div>
+<div style="font-size:12px;"><b style="color:#5A3F8C;">{{ a.user_name or '—' }}</b></div>
+<div style="font-size:12px;">
+<a href="/lead/{{ a.lead_id }}" style="color:#000;font-weight:800;text-decoration:none;">{{ a.domain or a.deal_name|truncate(40) }}</a>
+→ <b>{{ a.action_type }}</b>
+{% if a.outcome %}· <span style="color:#0F6E56;">{{ a.outcome }}</span>{% endif %}
+{% if a.notes %}<div style="font-size:11px;color:#5A5A5A;margin-top:3px;">💬 {{ a.notes|truncate(120) }}</div>{% endif %}
+</div>
+</div>
+{% endfor %}
+</div>
+{% endif %}
+</div>
+
+{% endblock %}

@@ -51,7 +51,15 @@ table.t tr:hover{background:#FAF8FE}
 <header class="hero">
 <div><h1>🎯 <span class="a">SDR</span> · База контактів Elit-Web</h1>
 <div class="stats">{% block subtitle %}{% endblock %}</div></div>
-<nav><a href="/">📋 База</a> <a href="/admin">⚙ Адмін</a> <a href="/api/stats" target="_blank">📊 Stats JSON</a></nav>
+<nav>
+{% if request.state.user and request.state.user.role == 'sdr' %}<a href="/my">🎯 Мої ліди</a>{% endif %}
+<a href="/">📋 База</a>
+{% if request.state.user and request.state.user.role == 'admin' %}<a href="/admin/sdr-dashboard">📊 SDR dashboard</a> <a href="/admin">⚙ Адмін</a> <a href="/admin/users">👥 Users</a>{% endif %}
+{% if request.state.user %}
+<span style="color:rgba(255,255,255,0.6);font-size:11px;margin-left:12px;">👤 {{ request.state.user.name }} ({{ request.state.user.role }})</span>
+<a href="/logout" style="color:#FE391F;margin-left:10px;">Вийти</a>
+{% endif %}
+</nav>
 </header>
 {% block body %}{% endblock %}
 </div>

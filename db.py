@@ -52,17 +52,48 @@ def init_db():
     # ALTER TABLE won't fail-ignore in executescript, do individually
     existing = [r['name'] for r in c.execute("PRAGMA table_info(leads)").fetchall()]
     # Simple TEXT columns
-    for col in ('hubspot_id', 'kommo_id', 'sources', 'original_ids', 'enriched_at'):
+    for col in ('hubspot_id', 'kommo_id', 'sources', 'original_ids', 'enriched_at',
+                'workflow_status', 'priority', 'due_date', 'assigned_at'):
         if col not in existing:
             c.execute(f"ALTER TABLE leads ADD COLUMN {col} TEXT")
     # Integer / numeric columns
-    for col in ('organic_traffic', 'organic_keywords', 'semrush_rank', 'paid_traffic', 'merged_from'):
+    for col in ('organic_traffic', 'organic_keywords', 'semrush_rank', 'paid_traffic',
+                'merged_from', 'assigned_to', 'assigned_by'):
         if col not in existing:
             c.execute(f"ALTER TABLE leads ADD COLUMN {col} INTEGER")
+    # Default workflow_status for assigned leads = 'new'
+    c.execute("CREATE INDEX IF NOT EXISTS idx_assigned_to ON leads(assigned_to)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_workflow_status ON leads(workflow_status)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_due_date ON leads(due_date)")
     # Enrichment state table (progress tracker)
     c.execute("""CREATE TABLE IF NOT EXISTS enrichment_state (
         key TEXT PRIMARY KEY, value TEXT
     )""")
+    # Users (admin + SDR managers)
+    c.execute("""CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'sdr',
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT DEFAULT (datetime('now')),
+        last_login TEXT
+    )""")
+    # Lead activities (touches, history of SDR actions)
+    c.execute("""CREATE TABLE IF NOT EXISTS lead_activities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        lead_id INTEGER NOT NULL,
+        user_id INTEGER,
+        action_type TEXT NOT NULL,
+        outcome TEXT,
+        notes TEXT,
+        next_action_date TEXT,
+        created_at TEXT DEFAULT (datetime('now'))
+    )""")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_act_lead ON lead_activities(lead_id)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_act_user ON lead_activities(user_id)")
+    c.execute("CREATE INDEX IF NOT EXISTS idx_act_created ON lead_activities(created_at)")
     c.executescript("""
     CREATE INDEX IF NOT EXISTS idx_hubspot_id ON leads(hubspot_id);
     CREATE INDEX IF NOT EXISTS idx_kommo_id ON leads(kommo_id);

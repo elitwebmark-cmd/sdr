@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Users · SDR{% endblock %}
+{% block subtitle %}Керування SDR-менеджерами та адмінами{% endblock %}
+{% block body %}
+
+{% if msg %}<div style="background:#FEDA47;color:#000;padding:12px 16px;margin-top:14px;font-weight:800;">✓ {{ msg }}</div>{% endif %}
+
+<div class="card"><h2>➕ Створити нового користувача</h2>
+<form method="post" action="/admin/users/create" class="filters" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr)) auto;align-items:end;">
+  <label>Ім'я<input name="name" required></label>
+  <label>Email<input type="email" name="email" required></label>
+  <label>Пароль<input type="password" name="password" required minlength="6"></label>
+  <label>Роль<select name="role"><option value="sdr">SDR</option><option value="admin">Admin</option></select></label>
+  <button type="submit" class="btn primary" style="padding:8px 18px;margin:0;">Створити</button>
+</form>
+</div>
+
+<div class="card"><h2>👥 Усі користувачі ({{ users|length }})</h2>
+<table class="t">
+<thead><tr><th>Ім'я</th><th>Email</th><th>Роль</th><th>Статус</th><th>Створено</th><th>Last login</th><th>Дії</th></tr></thead>
+<tbody>
+{% for u in users %}
+<tr {% if not u.active %}style="opacity:0.5;background:#F8D7DA;"{% endif %}>
+<td><b>{{ u.name }}</b></td>
+<td>{{ u.email }}</td>
+<td><span class="pill" style="background:{% if u.role=='admin' %}#FE391F{% else %}#0F6E56{% endif %};">{{ u.role }}</span></td>
+<td>{% if u.active %}<span style="color:#0F6E56;font-weight:800;">✓ активний</span>{% else %}<span style="color:#9F2D26;font-weight:800;">✗ вимк.</span>{% endif %}</td>
+<td style="font-size:10px;color:#5A5A5A;">{{ u.created_at[:16] if u.created_at else '—' }}</td>
+<td style="font-size:10px;color:#5A5A5A;">{{ u.last_login[:16] if u.last_login else '—' }}</td>
+<td>
+<details><summary style="cursor:pointer;color:#5A3F8C;font-weight:800;font-size:11px;">Змінити пароль</summary>
+<form method="post" action="/admin/users/{{ u.id }}/password" style="display:flex;gap:4px;margin-top:4px;">
+<input type="password" name="new_password" placeholder="новий пароль" minlength="6" required style="padding:4px 6px;border:1px solid #000;font-size:11px;">
+<button type="submit" style="padding:4px 8px;font-size:10px;font-weight:800;background:#5A3F8C;color:#fff;border:0;cursor:pointer;">OK</button>
+</form></details>
+<form method="post" action="/admin/users/{{ u.id }}/toggle" style="display:inline;margin-top:4px;" onsubmit="return confirm('{% if u.active %}Деактивувати{% else %}Активувати{% endif %} {{ u.name }}?')">
+<button type="submit" style="padding:4px 8px;font-size:10px;font-weight:800;background:{% if u.active %}#9F2D26{% else %}#0F6E56{% endif %};color:#fff;border:0;cursor:pointer;margin-top:4px;">{% if u.active %}Деактивувати{% else %}Активувати{% endif %}</button>
+</form>
+</td></tr>
+{% endfor %}
+</tbody></table>
+<p style="font-size:11px;color:#5A5A5A;margin-top:10px;">
+  SDR бачить тільки ті ліди, які йому призначені (Фаза 2). Admin — всю базу.
+</p>
+</div>
+
+{% endblock %}

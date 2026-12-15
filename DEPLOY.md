@@ -23,8 +23,14 @@ GitHub Desktop → Commit → Push. Переконайся що запушені
 У проекті → **Variables** → додай:
 
 ```
-SDR_USER=admin
-SDR_PASS=твійПарольТутОбовʼязково
+# Початковий admin (створиться на першому старті)
+SDR_ADMIN_EMAIL=твій@email.com
+SDR_ADMIN_PASS=починковийПарольАдміна
+SDR_ADMIN_NAME=Serg
+
+# Session cookie signing key (згенеруй довгу випадкову строку)
+SDR_SECRET_KEY=випадкова_довга_строка_мінімум_32_символи
+
 SDR_DB=/data/sdr.db
 SDR_RAW=/data/raw
 

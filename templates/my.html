@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Мої ліди · SDR{% endblock %}
+{% block subtitle %}👤 {{ request.state.user.name }} · {{ stats.assigned }} лідів на мені{% endblock %}
+{% block body %}
+
+<div class="kpi-grid" style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:14px;">
+<div class="card" style="padding:14px;border-top-color:#FE391F;"><div style="font-size:10px;text-transform:uppercase;font-weight:800;color:#5A5A5A;">Сьогодні</div><div style="font-size:28px;font-weight:900;">{{ stats.today_due }}</div></div>
+<div class="card" style="padding:14px;border-top-color:#856404;"><div style="font-size:10px;text-transform:uppercase;font-weight:800;color:#5A5A5A;">В роботі</div><div style="font-size:28px;font-weight:900;">{{ stats.in_progress }}</div></div>
+<div class="card" style="padding:14px;border-top-color:#5A3F8C;"><div style="font-size:10px;text-transform:uppercase;font-weight:800;color:#5A5A5A;">Нові</div><div style="font-size:28px;font-weight:900;">{{ stats.new }}</div></div>
+<div class="card" style="padding:14px;border-top-color:#0F6E56;"><div style="font-size:10px;text-transform:uppercase;font-weight:800;color:#5A5A5A;">Мітинги</div><div style="font-size:28px;font-weight:900;">{{ stats.meetings }}</div></div>
+<div class="card" style="padding:14px;border-top-color:#9F2D26;"><div style="font-size:10px;text-transform:uppercase;font-weight:800;color:#5A5A5A;">Відмови</div><div style="font-size:28px;font-weight:900;">{{ stats.rejected }}</div></div>
+<div class="card" style="padding:14px;border-top-color:#0C5460;"><div style="font-size:10px;text-transform:uppercase;font-weight:800;color:#5A5A5A;">Touches 7д</div><div style="font-size:28px;font-weight:900;">{{ stats.touches_week }}</div></div>
+<div class="card" style="padding:14px;border-top-color:{% if stats.stuck > 5 %}#9F2D26{% else %}#5A5A5A{% endif %};"><div style="font-size:10px;text-transform:uppercase;font-weight:800;color:#5A5A5A;">Застрягли &gt;3д</div><div style="font-size:28px;font-weight:900;">{{ stats.stuck }}</div></div>
+</div>
+
+{% macro lead_card(r) %}
+<div style="background:#fff;padding:12px;border-left:4px solid {{ status_color.get(r.workflow_status or 'new', '#5A3F8C') }};margin-bottom:8px;">
+<div style="display:flex;justify-content:space-between;align-items:start;gap:10px;">
+<div style="flex:1;min-width:0;">
+<div style="font-weight:800;font-size:13px;margin-bottom:3px;"><a href="/lead/{{ r.id }}" style="color:#000;text-decoration:none;">{{ r.deal_name or r.domain }}</a></div>
+<div style="font-size:11px;color:#5A5A5A;">
+{% if r.domain %}<a href="https://{{ r.domain }}" target="_blank" style="color:#5A3F8C;font-weight:700;">{{ r.domain }}</a>{% endif %}
+{% if r.organic_traffic %} · <b>{{ '{:,}'.format(r.organic_traffic).replace(',',' ') }}</b>/міс{% endif %}
+{% if r.icp %} · {{ r.icp }}{% endif %}
+</div>
+{% if r.phone %}<div style="font-family:monospace;font-size:11px;margin-top:3px;color:#000;">📞 {{ r.phone|truncate(50) }}</div>{% endif %}
+{% if r.contact_name %}<div style="font-size:11px;color:#5A5A5A;margin-top:2px;">👤 {{ r.contact_name|truncate(40) }}</div>{% endif %}
+</div>
+<div style="text-align:right;min-width:100px;">
+{% if r.priority == 'urgent' %}<span style="background:#FE391F;color:#fff;padding:2px 6px;font-size:9px;font-weight:900;">🔥 URG</span>{% elif r.priority == 'high' %}<span style="background:#856404;color:#fff;padding:2px 6px;font-size:9px;font-weight:900;">▲ HI</span>{% endif %}
+{% if r.due_date %}<div style="font-size:10px;color:{% if r.due_date <= '2026-12-15' %}#9F2D26{% else %}#5A5A5A{% endif %};margin-top:3px;">⏰ {{ r.due_date }}</div>{% endif %}
+<a href="/lead/{{ r.id }}" style="display:inline-block;margin-top:5px;padding:4px 10px;background:#5A3F8C;color:#fff;text-decoration:none;font-size:11px;font-weight:800;">Відкрити →</a>
+</div>
+</div>
+</div>
+{% endmacro %}
+
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px;">
+
+<div class="card" style="border-top-color:#FE391F;">
+<h2 style="color:#FE391F;">🔥 Сьогодні ({{ today|length }})</h2>
+<p style="font-size:11px;color:#5A5A5A;margin-bottom:10px;">Ліди зі свіжим дедлайном або урген.</p>
+{% for r in today %}{{ lead_card(r) }}{% endfor %}
+{% if not today %}<p style="color:#5A5A5A;font-size:12px;">🎉 Ніхто не чекає на сьогодні.</p>{% endif %}
+</div>
+
+<div class="card" style="border-top-color:#856404;">
+<h2 style="color:#856404;">⏳ В роботі ({{ in_prog|length }})</h2>
+<p style="font-size:11px;color:#5A5A5A;margin-bottom:10px;">Вже дотикався, треба продовжити.</p>
+{% for r in in_prog %}{{ lead_card(r) }}{% endfor %}
+{% if not in_prog %}<p style="color:#5A5A5A;font-size:12px;">—</p>{% endif %}
+</div>
+
+<div class="card" style="border-top-color:#5A3F8C;">
+<h2 style="color:#5A3F8C;">🆕 Нові ({{ new|length }})</h2>
+<p style="font-size:11px;color:#5A5A5A;margin-bottom:10px;">Щойно видано — ще не торкався.</p>
+{% for r in new %}{{ lead_card(r) }}{% endfor %}
+{% if not new %}<p style="color:#5A5A5A;font-size:12px;">—</p>{% endif %}
+</div>
+
+</div>
+
+<div style="margin-top:14px;text-align:center;">
+<a href="/?assigned_to=me" class="btn" style="background:#000;">📋 Переглянути повну базу (мої ліди)</a>
+</div>
+{% endblock %}

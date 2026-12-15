@@ -1,10 +1,25 @@
 {% extends "base.html" %}
 {% block title %}{{ row.domain or row.deal_name }} · SDR{% endblock %}
-{% block subtitle %}Лід #{{ row.id }}{% endblock %}
+{% block subtitle %}Лід #{{ row.id }}{% if row.workflow_status %} · <span style="background:{{ status_color.get(row.workflow_status,'#5A5A5A') }};padding:2px 8px;color:#fff;">{{ status_label.get(row.workflow_status, row.workflow_status) }}</span>{% endif %}{% endblock %}
 {% block body %}
+{% if msg %}<div style="background:#FEDA47;color:#000;padding:10px 14px;margin-top:10px;font-weight:800;">✓ {{ msg }}</div>{% endif %}
 <div class="card">
 <a href="javascript:history.back()" class="btn ghost">← Назад</a>
-<h2 style="margin-top:14px;">🎯 {{ row.deal_name or row.domain or 'Лід' }}</h2>
+{% if request.state.user.role == 'admin' %}
+<form method="post" action="/admin/assign" style="display:inline;margin-left:10px;">
+<input type="hidden" name="lead_ids" value="{{ row.id }}">
+<select name="sdr_id" style="padding:5px;font-weight:700;">
+  <option value="">— призначити SDR —</option>
+  {% for s in sdrs %}<option value="{{ s.id }}" {% if s.id == row.assigned_to %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+  <option value="unassign">🗑 Зняти</option>
+</select>
+<select name="priority" style="padding:5px;font-weight:700;">
+<option value="normal">normal</option><option value="high">high</option><option value="urgent">urgent</option>
+</select>
+<button class="btn primary" style="padding:5px 12px;">💾</button>
+</form>
+{% endif %}
+<h2 style="margin-top:14px;">🎯 {{ row.deal_name or row.domain or 'Лід' }}{% if row.assigned_name %} <span style="font-size:11px;font-weight:400;color:#5A3F8C;">👤 {{ row.assigned_name }}</span>{% endif %}</h2>
 
 <dl class="lead-grid">
 <dt>Системи</dt><dd>{% for src in (row.sources or row.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if row.merged_from and row.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:2px 8px;font-size:11px;font-weight:900;">Злито з {{ row.merged_from }} записів</span>{% endif %}</dd>
@@ -34,5 +49,47 @@
 <dt>🆔 Original IDs</dt><dd style="font-family:monospace;font-size:11px;">{{ row.original_ids or row.external_id }}</dd>
 <dt>📝 Нотатки</dt><dd style="white-space:pre-wrap;font-size:12px;">{{ row.notes }}</dd>
 </dl>
+</div>
+
+<div class="row2">
+<div class="card" style="border-top-color:#0F6E56;">
+<h2>➕ Додати touch</h2>
+<form method="post" action="/lead/{{ row.id }}/touch">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+<label style="font-size:10px;font-weight:800;text-transform:uppercase;color:#5A5A5A;">Дія
+<select name="action_type" required style="width:100%;padding:8px;border:2px solid #000;font-family:inherit;font-weight:700;margin-top:4px;">
+{% for code, lbl in action_types %}<option value="{{ code }}">{{ lbl }}</option>{% endfor %}
+</select></label>
+<label style="font-size:10px;font-weight:800;text-transform:uppercase;color:#5A5A5A;">Результат
+<select name="outcome" style="width:100%;padding:8px;border:2px solid #000;font-family:inherit;font-weight:700;margin-top:4px;">
+<option value="">— опц. —</option>
+{% for code, lbl in outcomes %}<option value="{{ code }}">{{ lbl }}</option>{% endfor %}
+</select></label>
+</div>
+<label style="font-size:10px;font-weight:800;text-transform:uppercase;color:#5A5A5A;">Нотатки
+<textarea name="notes" rows="4" placeholder="Що обговорили, важливі деталі..." style="width:100%;padding:8px;border:2px solid #000;font-family:inherit;font-weight:500;margin-top:4px;"></textarea></label>
+<label style="font-size:10px;font-weight:800;text-transform:uppercase;color:#5A5A5A;margin-top:10px;display:block;">Наступний дотик
+<input type="date" name="next_action_date" style="padding:8px;border:2px solid #000;font-family:inherit;font-weight:700;margin-top:4px;"></label>
+<button type="submit" class="btn primary" style="margin-top:14px;padding:12px 20px;background:#0F6E56;">💾 Зберегти touch</button>
+</form>
+</div>
+
+<div class="card">
+<h2>📜 Історія дотиків · {{ activities|length }}</h2>
+{% if not activities %}<p style="color:#5A5A5A;font-size:13px;">Поки нічого — додай перший touch зліва.</p>{% else %}
+<div style="max-height:500px;overflow-y:auto;">
+{% for a in activities %}
+<div style="padding:10px 0;border-bottom:1px solid #EDEDED;">
+<div style="display:flex;justify-content:space-between;font-size:11px;color:#5A5A5A;margin-bottom:4px;">
+<span><b style="color:#5A3F8C;">{{ a.user_name or 'system' }}</b> · {{ a.created_at[:16] }}</span>
+{% if a.next_action_date %}<span>⏰ next: {{ a.next_action_date }}</span>{% endif %}
+</div>
+<div style="font-size:13px;font-weight:800;margin-bottom:4px;">{{ a.action_type }}{% if a.outcome %} → <span style="color:#0F6E56;">{{ a.outcome }}</span>{% endif %}</div>
+{% if a.notes %}<div style="font-size:12px;color:#000;white-space:pre-wrap;background:#F8F7FA;padding:8px;">{{ a.notes }}</div>{% endif %}
+</div>
+{% endfor %}
+</div>
+{% endif %}
+</div>
 </div>
 {% endblock %}
