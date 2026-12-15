@@ -227,6 +227,15 @@ async def admin_clear(_user: str = Depends(auth)):
     db.execute("DELETE FROM leads_fts")
     return RedirectResponse("/admin?msg=Database+cleared", status_code=303)
 
+@app.post("/admin/cleanup")
+async def admin_cleanup(_user: str = Depends(auth)):
+    """Remove social/aggregator/junk records. Keep only real website domains."""
+    import cleanup
+    before = db.one("SELECT COUNT(*) as n FROM leads")['n']
+    cleanup.run()
+    after = db.one("SELECT COUNT(*) as n FROM leads")['n']
+    return RedirectResponse(f"/admin?msg=Cleanup+done:+{before}+-%3E+{after}+({before-after}+removed)", status_code=303)
+
 @app.get("/api/stats")
 async def api_stats():
     return {
