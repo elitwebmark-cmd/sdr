@@ -27,6 +27,13 @@
     <option value="">— всі —</option>
     {% for code, label, color in statuses %}<option value="{{ code }}" {% if params.workflow_status==code %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select></label>
+  <label>♻ Reactivate?<select name="remind">
+    <option value="">— всі —</option>
+    <option value="yes" {% if params.remind=='yes' %}selected{% endif %}>✓ Тільки «Так» (гарячі)</option>
+    <option value="no" {% if params.remind=='no' %}selected{% endif %}>✗ Тільки «Ні»</option>
+    <option value="any" {% if params.remind=='any' %}selected{% endif %}>Є будь-яка відмітка</option>
+    <option value="empty" {% if params.remind=='empty' %}selected{% endif %}>Порожні</option>
+  </select></label>
   <input type="hidden" name="sort" value="{{ params.sort }}" id="sortField">
   <label>На сторінку<select name="per_page" onchange="this.form.submit()">
     <option value="25" {% if per_page==25 %}selected{% endif %}>25</option>
@@ -65,6 +72,8 @@
 <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
 <span>📋 Результати · {{ total }}</span>
 <span style="font-size:11px;font-weight:700;color:#5A5A5A;text-transform:none;letter-spacing:0;">
+  <a href="#" onclick="document.body.classList.toggle('wide');localStorage.setItem('wide',document.body.classList.contains('wide')?'1':'');return false;" style="margin-right:8px;padding:3px 9px;background:#000;color:#fff;text-decoration:none;font-weight:800;" title="Розтягнути таблицю на всю ширину">📐</a>
+  <a href="#" onclick="document.body.classList.toggle('compact');localStorage.setItem('compact',document.body.classList.contains('compact')?'1':'');return false;" style="margin-right:12px;padding:3px 9px;background:#000;color:#fff;text-decoration:none;font-weight:800;" title="Компактний режим (менший шрифт)">🔽</a>
   Показувати:
   {% for n in [25, 50, 100, 200, 500, 1000, 5000] %}
     <a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}per_page={{ n }}&page=1"
@@ -72,6 +81,11 @@
   {% endfor %}
 </span>
 </h2>
+<script>
+// Persist wide/compact mode
+if(localStorage.getItem('wide')==='1')document.body.classList.add('wide');
+if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
+</script>
 
 {% if request.state.user.role == 'admin' %}
 <div style="background:#F8F7FA;padding:12px;margin-bottom:12px;">
@@ -145,11 +159,11 @@
 <td class="cell-sdr">{% if r.assigned_to %}{% for s in sdrs %}{% if s.id == r.assigned_to %}<b style="color:#5A3F8C;font-size:11px;">{{ s.name }}</b>{% endif %}{% endfor %}{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
 <td class="cell-dom">{% if r.domain %}<a href="https://{{ r.domain }}" target="_blank" style="color:#5A3F8C;font-weight:800;font-size:12px;">{{ r.domain }}</a>{% endif %}</td>
 <td class="cell-tr">{% if r.organic_traffic is not none %}<b style="color:{% if r.organic_traffic > 10000 %}#0F6E56{% elif r.organic_traffic > 1000 %}#5A3F8C{% elif r.organic_traffic > 100 %}#856404{% else %}#9F2D26{% endif %};font-size:13px;" title="{% if r.semrush_rank %}Semrush Rank: {{ '{:,}'.format(r.semrush_rank).replace(',',' ') }} (світовий рейтинг — чим менше, тим популярніший){% else %}Organic traffic (Semrush, UA, міс.){% endif %}">{{ '{:,}'.format(r.organic_traffic).replace(',',' ') }}</b>{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
-<td class="cell-name"><b style="font-size:12px;">{{ r.deal_name|truncate(60) }}</b>{% if r.contact_name %}<div style="font-size:10px;color:#5A5A5A;margin-top:2px;">👤 {{ r.contact_name|truncate(50) }}</div>{% endif %}</td>
-<td class="cell-phone" style="font-family:monospace;font-size:11px;color:#000;">{{ r.phone|truncate(50) }}</td>
-<td class="cell-email" style="font-family:monospace;font-size:11px;color:#000;">{{ r.email|truncate(50) }}</td>
-<td class="cell-icp" style="font-size:11px;">{{ r.icp|truncate(30) }}</td>
-<td class="cell-crmstage" style="font-size:11px;">{{ r.stage|truncate(30) }}</td>
+<td class="cell-name"><b>{{ r.deal_name|truncate(42) }}</b>{% if r.contact_name %}<div style="font-size:10px;color:#5A5A5A;margin-top:2px;">👤 {{ r.contact_name|truncate(40) }}</div>{% endif %}</td>
+<td class="cell-phone" style="font-family:monospace;color:#000;" title="{{ r.phone }}">{{ r.phone|truncate(26, true) }}</td>
+<td class="cell-email" style="font-family:monospace;color:#000;" title="{{ r.email }}">{{ r.email|truncate(32, true) }}</td>
+<td class="cell-icp" title="{{ r.icp }}">{{ r.icp|truncate(22) }}</td>
+<td class="cell-crmstage" title="{{ r.stage }}">{{ r.stage|truncate(22) }}</td>
 <td class="cell-react">
 {% set rl = (r.remind_later or '').lower() %}
 {% if rl in ('да','так','yes','true') %}<span style="background:#0F6E56;color:#fff;padding:2px 8px;font-weight:800;font-size:11px;">✓ Так</span>

@@ -139,6 +139,16 @@ def build_query(params):
         where.append("workflow_status = ?")
         args.append(workflow_status)
 
+    remind = params.get("remind")
+    if remind == "yes":
+        where.append("lower(remind_later) IN ('так','да','yes','true','1')")
+    elif remind == "no":
+        where.append("lower(remind_later) IN ('ні','нет','no','false','0')")
+    elif remind == "empty":
+        where.append("(remind_later IS NULL OR remind_later = '')")
+    elif remind == "any":
+        where.append("remind_later IS NOT NULL AND remind_later != ''")
+
     # SDR-only visibility enforcement (hardened in index handler too)
     sdr_only_id = params.get("_sdr_only_id")
     if sdr_only_id:
@@ -157,7 +167,7 @@ async def index(request: Request, _user: dict = Depends(require_user),
                 date_from: str = "", date_to: str = "",
                 has_phone: str = "", has_email: str = "", has_domain: str = "", only_merged: str = "",
                 traffic_min: str = "", sort: str = "created",
-                assigned_to: str = "", workflow_status: str = "",
+                assigned_to: str = "", workflow_status: str = "", remind: str = "",
                 page: int = 1, per_page: int = 50):
     params = {
         "q": q, "source_system": source_system, "pipeline": pipeline, "stage": stage,
@@ -165,7 +175,7 @@ async def index(request: Request, _user: dict = Depends(require_user),
         "date_from": date_from, "date_to": date_to,
         "has_phone": has_phone, "has_email": has_email, "has_domain": has_domain,
         "only_merged": only_merged, "traffic_min": traffic_min, "sort": sort,
-        "assigned_to": assigned_to, "workflow_status": workflow_status,
+        "assigned_to": assigned_to, "workflow_status": workflow_status, "remind": remind,
     }
     if assigned_to == "me":
         params["_me_id"] = _user['id']
@@ -359,6 +369,14 @@ async def admin_migrate_ids(_user: dict = Depends(require_admin)):
     import migrate_ids
     migrate_ids.run()
     return RedirectResponse("/admin?msg=IDs+migrated", status_code=303)
+
+@app.post("/admin/migrate-remind")
+async def admin_migrate_remind(_user: dict = Depends(require_admin)):
+    """One-off migration: populate remind_later from raw xlsx files.
+    Does NOT touch assignments or touches."""
+    import migrate_remind
+    migrate_remind.run()
+    return RedirectResponse("/admin?msg=Remind+field+migrated", status_code=303)
 
 # ============== USERS MANAGEMENT ==============
 @app.get("/admin/users", response_class=HTMLResponse)
