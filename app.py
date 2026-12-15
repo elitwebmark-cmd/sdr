@@ -112,8 +112,8 @@ async def index(request: Request, _user: str = Depends(auth),
 
     ORDER = {
         "created": "created_date DESC, id DESC",
-        "traffic": "organic_traffic DESC NULLS LAST, id DESC",
-        "rank": "semrush_rank ASC NULLS LAST, id DESC",
+        "traffic": "(organic_traffic IS NULL), organic_traffic DESC, id DESC",
+        "rank": "(semrush_rank IS NULL OR semrush_rank = 0), semrush_rank ASC, id DESC",
         "domain": "domain ASC",
     }
     order_by = ORDER.get(sort, ORDER["created"])

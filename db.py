@@ -51,9 +51,18 @@ def init_db():
     """)
     # ALTER TABLE won't fail-ignore in executescript, do individually
     existing = [r['name'] for r in c.execute("PRAGMA table_info(leads)").fetchall()]
-    for col in ('hubspot_id', 'kommo_id'):
+    # Simple TEXT columns
+    for col in ('hubspot_id', 'kommo_id', 'sources', 'original_ids', 'enriched_at'):
         if col not in existing:
             c.execute(f"ALTER TABLE leads ADD COLUMN {col} TEXT")
+    # Integer / numeric columns
+    for col in ('organic_traffic', 'organic_keywords', 'semrush_rank', 'paid_traffic', 'merged_from'):
+        if col not in existing:
+            c.execute(f"ALTER TABLE leads ADD COLUMN {col} INTEGER")
+    # Enrichment state table (progress tracker)
+    c.execute("""CREATE TABLE IF NOT EXISTS enrichment_state (
+        key TEXT PRIMARY KEY, value TEXT
+    )""")
     c.executescript("""
     CREATE INDEX IF NOT EXISTS idx_hubspot_id ON leads(hubspot_id);
     CREATE INDEX IF NOT EXISTS idx_kommo_id ON leads(kommo_id);
