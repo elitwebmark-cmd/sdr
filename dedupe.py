@@ -117,6 +117,18 @@ def run():
                 if r.get(field): return r[field]
             return ''
 
+        # Collect hubspot/kommo IDs from all members of the group
+        hubspot_ids = [r.get('hubspot_id') for r in group if r.get('hubspot_id')]
+        kommo_ids = [r.get('kommo_id') for r in group if r.get('kommo_id')]
+        # Fallback: if column empty, infer from external_id by source_system
+        for r in group:
+            if not r.get('hubspot_id') and r.get('source_system') == 'hubspot' and r.get('external_id'):
+                hubspot_ids.append(r['external_id'])
+            if not r.get('kommo_id') and r.get('source_system') == 'kommo' and r.get('external_id'):
+                kommo_ids.append(r['external_id'])
+        hubspot_id = hubspot_ids[0] if hubspot_ids else ''
+        kommo_id = kommo_ids[0] if kommo_ids else ''
+
         new_values = {
             'phone': merged_phones,
             'email': merged_emails,
@@ -125,6 +137,8 @@ def run():
             'pipeline': primary['pipeline'] if primary['pipeline'] else merged_pipelines,
             'merged_from': len(group),
             'original_ids': merged_ids,
+            'hubspot_id': hubspot_id,
+            'kommo_id': kommo_id,
             'company': first_non_empty('company'),
             'icp': first_non_empty('icp'),
             'service': first_non_empty('service'),

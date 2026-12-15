@@ -17,6 +17,11 @@ security = HTTPBasic()
 AUTH_USER = os.environ.get("SDR_USER", "admin")
 AUTH_PASS = os.environ.get("SDR_PASS", "")
 
+# HubSpot portal ID (visible in HubSpot URL when logged in). Set SDR_HUBSPOT_PORTAL env.
+HUBSPOT_PORTAL = os.environ.get("SDR_HUBSPOT_PORTAL", "")
+# Kommo subdomain (base: https://{KOMMO_SUBDOMAIN}.kommo.com/leads/detail/{id})
+KOMMO_SUBDOMAIN = os.environ.get("SDR_KOMMO_SUBDOMAIN", "elitweb")
+
 def auth(creds: HTTPBasicCredentials = Depends(security)):
     """HTTP Basic auth. Set SDR_USER + SDR_PASS env vars to enable.
     If SDR_PASS empty, auth is disabled (local dev)."""
@@ -129,6 +134,7 @@ async def index(request: Request, _user: str = Depends(auth),
         "request": request, "rows": rows, "total": total, "page": page, "pages": pages,
         "per_page": per_page, "params": params,
         "source_systems": source_systems, "pipelines": pipelines, "icps": icps, "owners": owners,
+        "hubspot_portal": HUBSPOT_PORTAL, "kommo_subdomain": KOMMO_SUBDOMAIN,
     })
 
 
@@ -137,7 +143,8 @@ async def lead_detail(request: Request, lead_id: int, _user: str = Depends(auth)
     row = db.one("SELECT * FROM leads WHERE id = ?", (lead_id,))
     if not row:
         return HTMLResponse("Лід не знайдено", status_code=404)
-    return templates.TemplateResponse("lead.html", {"request": request, "row": row})
+    return templates.TemplateResponse("lead.html", {"request": request, "row": row,
+        "hubspot_portal": HUBSPOT_PORTAL, "kommo_subdomain": KOMMO_SUBDOMAIN})
 
 
 @app.get("/export.xlsx")
@@ -256,6 +263,13 @@ async def admin_normalize_phones(_user: str = Depends(auth)):
     import normalize_phones
     normalize_phones.run()
     return RedirectResponse("/admin?msg=Phones+normalized", status_code=303)
+
+@app.post("/admin/migrate-ids")
+async def admin_migrate_ids(_user: str = Depends(auth)):
+    """One-off migration: populate hubspot_id/kommo_id from existing data."""
+    import migrate_ids
+    migrate_ids.run()
+    return RedirectResponse("/admin?msg=IDs+migrated", status_code=303)
 
 # ============== SEMRUSH ENRICHMENT ==============
 import threading

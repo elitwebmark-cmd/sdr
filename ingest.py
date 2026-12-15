@@ -52,8 +52,11 @@ def import_hubspot(path):
     out = []
     for row in rows[1:]:
         if not row[0]: continue
+        deal_id = g(row, 'Deal ID')
         out.append({
-            'external_id': g(row, 'Deal ID'),
+            'external_id': deal_id,
+            'hubspot_id': deal_id,
+            'kommo_id': '',
             'source_system': 'hubspot',
             'pipeline': g(row, 'Pipeline'),
             'stage': 'Закрыто и нереализовано',
@@ -128,8 +131,11 @@ def kommo_sheet(wb, sheet_name, pipeline_label):
         site_contact = g(row, 'Сайт (контакт)')
         tags = g(row, 'Теги сделки')
         domain = extract_domain(site_contact or deal_name or tags)
+        kommo_id = g(row, 'ID')
         out.append({
-            'external_id': g(row, 'ID'),
+            'external_id': kommo_id,
+            'hubspot_id': '',
+            'kommo_id': kommo_id,
             'source_system': 'kommo',
             'pipeline': pipeline_label,
             'stage': g(row, 'Этап сделки'),
@@ -176,6 +182,8 @@ def import_drp_full(path):
         if not site: continue
         out.append({
             'external_id': '',
+            'hubspot_id': '',
+            'kommo_id': '',
             'source_system': 'drp_full',
             'pipeline': 'DRP (повна база)',
             'stage': g(row, 'Поточний статус'),

@@ -28,6 +28,10 @@ SDR_PASS=твійПарольТутОбовʼязково
 SDR_DB=/data/sdr.db
 SDR_RAW=/data/raw
 
+# Для посилань на угоди в CRM:
+SDR_HUBSPOT_PORTAL=12345678         # portal ID (з URL коли залогінений: app.hubspot.com/contacts/XXXXX/...)
+SDR_KOMMO_SUBDOMAIN=elitweb         # піддомен (https://elitweb.kommo.com)
+
 # Опціонально — для Semrush збагачення (organic traffic):
 SEMRUSH_API_KEY=твій_semrush_api_key
 SEMRUSH_DB=ua           # регіональна база

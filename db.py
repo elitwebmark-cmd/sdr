@@ -24,6 +24,8 @@ def init_db():
     CREATE TABLE IF NOT EXISTS leads (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         external_id TEXT,
+        hubspot_id TEXT,
+        kommo_id TEXT,
         source_system TEXT,
         pipeline TEXT,
         stage TEXT,
@@ -45,6 +47,16 @@ def init_db():
         notes TEXT,
         imported_at TEXT DEFAULT (datetime('now'))
     );
+    -- migration: ensure columns exist on older DBs
+    """)
+    # ALTER TABLE won't fail-ignore in executescript, do individually
+    existing = [r['name'] for r in c.execute("PRAGMA table_info(leads)").fetchall()]
+    for col in ('hubspot_id', 'kommo_id'):
+        if col not in existing:
+            c.execute(f"ALTER TABLE leads ADD COLUMN {col} TEXT")
+    c.executescript("""
+    CREATE INDEX IF NOT EXISTS idx_hubspot_id ON leads(hubspot_id);
+    CREATE INDEX IF NOT EXISTS idx_kommo_id ON leads(kommo_id);
     CREATE INDEX IF NOT EXISTS idx_domain ON leads(domain);
     CREATE INDEX IF NOT EXISTS idx_pipeline ON leads(pipeline);
     CREATE INDEX IF NOT EXISTS idx_source_system ON leads(source_system);
@@ -98,7 +110,7 @@ def execute(sql, params=()):
 def bulk_insert(rows):
     """rows: list of dicts matching leads columns."""
     if not rows: return 0
-    cols = ['external_id','source_system','pipeline','stage','deal_name','domain','company',
+    cols = ['external_id','hubspot_id','kommo_id','source_system','pipeline','stage','deal_name','domain','company',
             'contact_name','phone','email','owner','icp','service','source','quality','budget',
             'status','created_date','closed_date','notes']
     placeholders = ','.join(['?']*len(cols))

@@ -8,6 +8,11 @@
 
 <dl class="lead-grid">
 <dt>Системи</dt><dd>{% for src in (row.sources or row.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if row.merged_from and row.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:2px 8px;font-size:11px;font-weight:900;">Злито з {{ row.merged_from }} записів</span>{% endif %}</dd>
+<dt>🔗 Відкрити в CRM</dt><dd>
+{% if row.hubspot_id %}<a href="https://app.hubspot.com/contacts/{{ hubspot_portal }}/record/0-3/{{ row.hubspot_id }}" target="_blank" style="display:inline-block;padding:7px 14px;background:#FE391F;color:#fff;text-decoration:none;font-weight:800;font-size:12px;margin-right:6px;">🧡 HubSpot ({{ row.hubspot_id }})</a>{% endif %}
+{% if row.kommo_id %}<a href="https://{{ kommo_subdomain }}.kommo.com/leads/detail/{{ row.kommo_id }}" target="_blank" style="display:inline-block;padding:7px 14px;background:#5A3F8C;color:#fff;text-decoration:none;font-weight:800;font-size:12px;">💜 Kommo ({{ row.kommo_id }})</a>{% endif %}
+{% if not row.hubspot_id and not row.kommo_id %}<span style="color:#CCC;">немає ID (DRP або міграція не запущена)</span>{% endif %}
+</dd>
 <dt>Воронка</dt><dd>{{ row.pipeline }}</dd>
 <dt>Стадія</dt><dd>{{ row.stage }}</dd>
 <dt>Статус</dt><dd><span class="pill {{ row.status }}">{{ row.status }}</span></dd>

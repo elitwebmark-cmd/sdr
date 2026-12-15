@@ -40,7 +40,7 @@
 <table class="t">
 <thead><tr>
 <th>Системи</th><th>Воронка</th><th>Домен</th><th class="num">📊 Трафік</th><th>Назва / Контакт</th>
-<th>Телефон</th><th>Email</th><th>ICP</th><th>Стадія</th><th>Створено</th><th>Власник</th><th></th>
+<th>Телефон</th><th>Email</th><th>ICP</th><th>Стадія</th><th>Створено</th><th>Власник</th><th>CRM</th><th></th>
 </tr></thead>
 <tbody>
 {% for r in rows %}
@@ -56,10 +56,14 @@
 <td style="font-size:10px;">{{ r.stage|truncate(24) }}</td>
 <td style="font-size:10px;">{{ r.created_date[:10] if r.created_date else '' }}</td>
 <td style="font-size:10px;">{{ r.owner|truncate(18) }}</td>
+<td style="white-space:nowrap;">
+{% if r.hubspot_id %}<a href="https://app.hubspot.com/contacts/{{ hubspot_portal }}/record/0-3/{{ r.hubspot_id }}" target="_blank" title="HubSpot deal {{ r.hubspot_id }}" style="display:inline-block;padding:3px 7px;background:#FE391F;color:#fff;text-decoration:none;font-size:10px;font-weight:800;margin-right:3px;">HS</a>{% endif %}
+{% if r.kommo_id %}<a href="https://{{ kommo_subdomain }}.kommo.com/leads/detail/{{ r.kommo_id }}" target="_blank" title="Kommo lead {{ r.kommo_id }}" style="display:inline-block;padding:3px 7px;background:#5A3F8C;color:#fff;text-decoration:none;font-size:10px;font-weight:800;">KM</a>{% endif %}
+</td>
 <td><a href="/lead/{{ r.id }}" style="color:#5A3F8C;font-weight:800;">→</a></td>
 </tr>
 {% endfor %}
-{% if not rows %}<tr><td colspan="12" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
+{% if not rows %}<tr><td colspan="13" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
 </tbody></table>
 </div>
 
