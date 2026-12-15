@@ -27,6 +27,12 @@ SDR_USER=admin
 SDR_PASS=твійПарольТутОбовʼязково
 SDR_DB=/data/sdr.db
 SDR_RAW=/data/raw
+
+# Опціонально — для Semrush збагачення (organic traffic):
+SEMRUSH_API_KEY=твій_semrush_api_key
+SEMRUSH_DB=ua           # регіональна база
+SEMRUSH_CONCURRENCY=5   # конкурентні запити
+SEMRUSH_CACHE_DAYS=30   # не чіпати домени що оновлені < 30 днів тому
 ```
 
 ### Persistent Volume

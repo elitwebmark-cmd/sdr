@@ -17,6 +17,7 @@
 <dt>Контакт</dt><dd>{{ row.contact_name }}</dd>
 <dt>📞 Телефон</dt><dd style="font-family:monospace;">{{ row.phone }}{% if row.phone %} <span class="copy" onclick="navigator.clipboard.writeText('{{ row.phone }}')">[копіювати]</span>{% endif %}</dd>
 <dt>✉️ Email</dt><dd style="font-family:monospace;">{{ row.email }}{% if row.email %} <span class="copy" onclick="navigator.clipboard.writeText('{{ row.email }}')">[копіювати]</span>{% endif %}</dd>
+<dt>📊 Organic traffic</dt><dd>{% if row.organic_traffic is not none %}<b style="font-size:16px;">{{ '{:,}'.format(row.organic_traffic).replace(',',' ') }}</b> / міс{% if row.organic_keywords %} · <b>{{ '{:,}'.format(row.organic_keywords).replace(',',' ') }}</b> ключів{% endif %}{% if row.semrush_rank %} · Semrush Rank <b>{{ '{:,}'.format(row.semrush_rank).replace(',',' ') }}</b>{% endif %}{% if row.paid_traffic %} · PPC: <b>{{ row.paid_traffic }}</b>{% endif %}{% if row.enriched_at %}<br><span style="font-size:10px;color:#5A5A5A;">оновлено: {{ row.enriched_at[:16] }}</span>{% endif %}{% else %}<span style="color:#CCC;">не збагачено (запусти Semrush enrichment)</span>{% endif %}</dd>
 <dt>🎯 ICP</dt><dd>{{ row.icp }}</dd>
 <dt>💼 Послуга</dt><dd>{{ row.service }}</dd>
 <dt>📣 Канал</dt><dd>{{ row.source }}</dd>

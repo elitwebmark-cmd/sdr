@@ -13,6 +13,13 @@
   <label>Власник<select name="owner"><option value="">— всі —</option>{% for o in owners %}<option value="{{ o }}" {% if o==params.owner %}selected{% endif %}>{{ o|truncate(30) }}</option>{% endfor %}</select></label>
   <label>Дата від<input type="date" name="date_from" value="{{ params.date_from }}"></label>
   <label>Дата до<input type="date" name="date_to" value="{{ params.date_to }}"></label>
+  <label>Трафік ≥ (organic/міс)<input type="number" name="traffic_min" value="{{ params.traffic_min }}" min="0" step="100" placeholder="1000"></label>
+  <label>Сортування<select name="sort">
+    <option value="created" {% if params.sort=='created' %}selected{% endif %}>Створення (нові спершу)</option>
+    <option value="traffic" {% if params.sort=='traffic' %}selected{% endif %}>Трафік (найвищий)</option>
+    <option value="rank" {% if params.sort=='rank' %}selected{% endif %}>Semrush Rank (найкращий)</option>
+    <option value="domain" {% if params.sort=='domain' %}selected{% endif %}>Домен (А-Я)</option>
+  </select></label>
 </div>
 <div class="flags">
   <label><input type="checkbox" name="has_phone" value="1" {% if params.has_phone=='1' %}checked{% endif %}> Є телефон</label>
@@ -32,7 +39,7 @@
 <div class="scrollx">
 <table class="t">
 <thead><tr>
-<th>Системи</th><th>Воронка</th><th>Домен</th><th>Назва / Контакт</th>
+<th>Системи</th><th>Воронка</th><th>Домен</th><th class="num">📊 Трафік</th><th>Назва / Контакт</th>
 <th>Телефон</th><th>Email</th><th>ICP</th><th>Стадія</th><th>Створено</th><th>Власник</th><th></th>
 </tr></thead>
 <tbody>
@@ -41,6 +48,7 @@
 <td>{% for src in (r.sources or r.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if r.merged_from and r.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:1px 5px;font-size:9px;font-weight:900;margin-left:2px;" title="Злито з {{ r.merged_from }} записів">×{{ r.merged_from }}</span>{% endif %}</td>
 <td style="font-size:10px;">{{ r.pipeline|truncate(28) }}</td>
 <td>{% if r.domain %}<a href="https://{{ r.domain }}" target="_blank" style="color:#5A3F8C;font-weight:800;">{{ r.domain }}</a>{% endif %}</td>
+<td class="num">{% if r.organic_traffic is not none %}<b style="color:{% if r.organic_traffic > 10000 %}#0F6E56{% elif r.organic_traffic > 1000 %}#5A3F8C{% elif r.organic_traffic > 100 %}#856404{% else %}#9F2D26{% endif %};">{{ '{:,}'.format(r.organic_traffic).replace(',',' ') }}</b>{% if r.semrush_rank %}<br><span style="font-size:9px;color:#5A5A5A;">rank {{ '{:,}'.format(r.semrush_rank).replace(',',' ') }}</span>{% endif %}{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
 <td><b>{{ r.deal_name|truncate(50) }}</b>{% if r.contact_name %}<br><span style="font-size:10px;color:#5A5A5A;">👤 {{ r.contact_name|truncate(40) }}</span>{% endif %}</td>
 <td style="font-family:monospace;font-size:11px;">{{ r.phone|truncate(30) }}</td>
 <td style="font-family:monospace;font-size:11px;">{{ r.email|truncate(30) }}</td>
@@ -51,7 +59,7 @@
 <td><a href="/lead/{{ r.id }}" style="color:#5A3F8C;font-weight:800;">→</a></td>
 </tr>
 {% endfor %}
-{% if not rows %}<tr><td colspan="11" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
+{% if not rows %}<tr><td colspan="12" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
 </tbody></table>
 </div>
 

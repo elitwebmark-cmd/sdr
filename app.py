@@ -73,6 +73,11 @@ def build_query(params):
     if only_merged == "1":
         where.append("merged_from > 1")
 
+    traffic_min = params.get("traffic_min")
+    if traffic_min and str(traffic_min).isdigit():
+        where.append("organic_traffic >= ?")
+        args.append(int(traffic_min))
+
     sql_where = (" WHERE " + " AND ".join(where)) if where else ""
     return sql_where, args
 
@@ -84,13 +89,14 @@ async def index(request: Request, _user: str = Depends(auth),
                 stage: str = "", icp: str = "", owner: str = "", quality: str = "",
                 date_from: str = "", date_to: str = "",
                 has_phone: str = "", has_email: str = "", has_domain: str = "", only_merged: str = "",
+                traffic_min: str = "", sort: str = "created",
                 page: int = 1, per_page: int = 50):
     params = {
         "q": q, "source_system": source_system, "pipeline": pipeline, "stage": stage,
         "icp": icp, "owner": owner, "quality": quality,
         "date_from": date_from, "date_to": date_to,
         "has_phone": has_phone, "has_email": has_email, "has_domain": has_domain,
-        "only_merged": only_merged,
+        "only_merged": only_merged, "traffic_min": traffic_min, "sort": sort,
     }
     sql_where, args = build_query(params)
 
@@ -99,9 +105,17 @@ async def index(request: Request, _user: str = Depends(auth),
     page = max(1, min(page, pages))
     offset = (page - 1) * per_page
 
+    ORDER = {
+        "created": "created_date DESC, id DESC",
+        "traffic": "organic_traffic DESC NULLS LAST, id DESC",
+        "rank": "semrush_rank ASC NULLS LAST, id DESC",
+        "domain": "domain ASC",
+    }
+    order_by = ORDER.get(sort, ORDER["created"])
+
     rows = db.query(f"""
         SELECT * FROM leads {sql_where}
-        ORDER BY created_date DESC, id DESC
+        ORDER BY {order_by}
         LIMIT ? OFFSET ?
     """, args + [per_page, offset])
 
@@ -147,11 +161,11 @@ async def export_xlsx(_user: str = Depends(auth),
     wb = Workbook()
     ws = wb.active
     ws.title = "SDR база"
-    cols = ['sources','pipeline','stage','domain','deal_name','company',
-            'contact_name','phone','email','owner','icp','service','source','quality',
+    cols = ['sources','pipeline','stage','domain','organic_traffic','organic_keywords','semrush_rank',
+            'deal_name','company','contact_name','phone','email','owner','icp','service','source','quality',
             'budget','status','created_date','closed_date','merged_from','notes','original_ids']
-    labels = ['Системи','Воронка','Стадія','Домен','Назва угоди','Компанія','Контакт',
-              'Телефон','Email','Власник','ICP','Послуга','Канал','Якість','Бюджет',
+    labels = ['Системи','Воронка','Стадія','Домен','Organic Traffic','Organic KW','Semrush Rank',
+              'Назва угоди','Компанія','Контакт','Телефон','Email','Власник','ICP','Послуга','Канал','Якість','Бюджет',
               'Статус','Створено','Закрито','Злито','Нотатки','ID']
     hf = Font(bold=True, color='FFFFFF')
     hfill = PatternFill('solid', fgColor='5A3F8C')
@@ -242,6 +256,46 @@ async def admin_normalize_phones(_user: str = Depends(auth)):
     import normalize_phones
     normalize_phones.run()
     return RedirectResponse("/admin?msg=Phones+normalized", status_code=303)
+
+# ============== SEMRUSH ENRICHMENT ==============
+import threading
+_enrich_thread = None
+
+@app.post("/admin/enrich")
+async def admin_enrich(_user: str = Depends(auth), limit: str = "", refresh: str = ""):
+    """Fire-and-forget Semrush enrichment. Runs in background thread.
+    Query params: ?limit=100 (pilot), ?refresh=1 (re-fetch everything)."""
+    global _enrich_thread
+    if _enrich_thread and _enrich_thread.is_alive():
+        return RedirectResponse("/admin?msg=Enrichment+already+running", status_code=303)
+    import enrich_semrush
+    lim = int(limit) if limit.isdigit() else None
+    ref = refresh == "1"
+    def _runner():
+        try:
+            enrich_semrush.run(limit=lim, refresh=ref)
+        except Exception as e:
+            print(f"Enrichment error: {e}")
+    _enrich_thread = threading.Thread(target=_runner, daemon=True)
+    _enrich_thread.start()
+    msg = f"Enrichment+started" + (f"+(limit+{lim})" if lim else "") + ("+refresh" if ref else "")
+    return RedirectResponse(f"/admin?msg={msg}", status_code=303)
+
+@app.get("/admin/enrich/status")
+async def admin_enrich_status(_user: str = Depends(auth)):
+    """JSON: current enrichment progress."""
+    rows = db.query("SELECT key, value FROM enrichment_state")
+    state = {r['key']: r['value'] for r in rows}
+    with_tr = db.one("SELECT COUNT(*) as n FROM leads WHERE organic_traffic IS NOT NULL")['n']
+    enriched_total = db.one("SELECT COUNT(*) as n FROM leads WHERE enriched_at IS NOT NULL")['n']
+    distinct_domains = db.one("SELECT COUNT(DISTINCT domain) as n FROM leads WHERE domain != ''")['n']
+    return {
+        "state": state,
+        "with_traffic": with_tr,
+        "enriched_total": enriched_total,
+        "distinct_domains": distinct_domains,
+        "thread_alive": bool(_enrich_thread and _enrich_thread.is_alive()),
+    }
 
 @app.get("/api/stats")
 async def api_stats():

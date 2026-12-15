@@ -53,6 +53,41 @@
   <b>📞 Нормалізувати телефони</b> — прибирає хвости типу <code>.0</code> (Excel float), <code>#ERROR!</code>, зводить формати до <code>+380XXXXXXXXX</code> (UA) або <code>+COUNTRYXXX...</code> (інші), дедуплікує номери в одному лідові.
 </p></div>
 
+<div class="card"><h2>🔎 Semrush збагачення (organic traffic)</h2>
+<p style="font-size:12px;color:#5A5A5A;margin-bottom:12px;">
+  Тягне organic traffic, Semrush Rank, ключі для кожного унікального домену. Цінник: <b>10 units/домен</b> (UA database).
+  Потрібен <code>SEMRUSH_API_KEY</code> env var. Запуск у фоні — вкладку можна закрити.
+</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+<form method="post" action="/admin/enrich?limit=100" style="display:inline;" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='▶ Стартовано'">
+  <button type="submit" class="btn ghost" style="background:#DCDCDC;color:#000;">🔍 Пілот 100 доменів (1 000 units)</button>
+</form>
+<form method="post" action="/admin/enrich" style="display:inline;" onsubmit="if(!confirm('Збагатити всі ~17 700 доменів? Витрата ~170 000 units Semrush. Процес ~20 хв.'))return false; this.querySelector('button').disabled=true;this.querySelector('button').textContent='▶ Стартовано'">
+  <button type="submit" class="btn success">🚀 Всі домени (~170K units)</button>
+</form>
+<form method="post" action="/admin/enrich?refresh=1" style="display:inline;" onsubmit="if(!confirm('Перезбагатити ВСІ домени (ігноруючи 30-денний кеш)? Повна витрата units.'))return false;">
+  <button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:10px 18px;font-weight:800;font-size:12px;text-transform:uppercase;cursor:pointer;font-family:inherit;">♻ Перезбагатити все</button>
+</form>
+<a href="/admin/enrich/status" target="_blank" class="btn" style="background:#5A3F8C;">📊 Статус (JSON)</a>
+</div>
+<div id="enrichStatus" style="background:#F0ECF6;padding:12px;font-family:monospace;font-size:12px;">Натисни «Статус» для перегляду прогресу.</div>
+<script>
+setInterval(async () => {
+  try {
+    const r = await fetch('/admin/enrich/status');
+    const d = await r.json();
+    const s = d.state || {};
+    const pct = s.total ? Math.round((s.done||0)*100/s.total) : 0;
+    document.getElementById('enrichStatus').innerHTML =
+      `<b>Статус:</b> ${s.status||'idle'} · <b>Прогрес:</b> ${s.done||0} / ${s.total||'?'} (${pct}%) · <b>Помилки:</b> ${s.errors||0}<br>` +
+      `<b>Доменів з трафіком:</b> ${d.with_traffic} · <b>Збагачено всього:</b> ${d.enriched_total} / ${d.distinct_domains} (${Math.round(d.enriched_total*100/d.distinct_domains)}%)` +
+      (s.started_at ? `<br><small>Старт: ${s.started_at}</small>` : '') +
+      (s.finished_at ? `<br><small>Фініш: ${s.finished_at}</small>` : '');
+  } catch(e) {}
+}, 5000);
+</script>
+</div>
+
 <div class="card"><h2>📊 Поточна база</h2>
 {% if by_src %}
 <table class="t">
