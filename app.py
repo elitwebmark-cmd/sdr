@@ -370,13 +370,22 @@ async def admin_migrate_ids(_user: dict = Depends(require_admin)):
     migrate_ids.run()
     return RedirectResponse("/admin?msg=IDs+migrated", status_code=303)
 
+_remind_thread = None
+
 @app.post("/admin/migrate-remind")
 async def admin_migrate_remind(_user: dict = Depends(require_admin)):
     """One-off migration: populate remind_later from raw xlsx files.
-    Does NOT touch assignments or touches."""
-    import migrate_remind
-    migrate_remind.run()
-    return RedirectResponse("/admin?msg=Remind+field+migrated", status_code=303)
+    Runs in background thread (can take 1-3 min for large Kommo file)."""
+    global _remind_thread
+    if _remind_thread and _remind_thread.is_alive():
+        return RedirectResponse("/admin?msg=Міграція+вже+виконується", status_code=303)
+    import migrate_remind, threading
+    def _runner():
+        try: migrate_remind.run()
+        except Exception as e: print(f"Migrate err: {e}")
+    _remind_thread = threading.Thread(target=_runner, daemon=True)
+    _remind_thread.start()
+    return RedirectResponse("/admin?msg=Міграція+запущена+у+фоні+(~1-3+хв)", status_code=303)
 
 # ============== USERS MANAGEMENT ==============
 @app.get("/admin/users", response_class=HTMLResponse)
