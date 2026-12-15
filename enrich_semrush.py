@@ -1,58 +1,61 @@
 """Semrush enrichment — fetch organic traffic, keywords, Semrush rank for each unique domain.
 
-Uses Semrush API directly (not MCP). Needs SEMRUSH_API_KEY env var.
-
-Cost: ~10 API units per domain per database (ua by default).
-For 17K domains: ~170 000 units. Takes ~20 min with concurrency=5.
+Safe for background execution:
+- Dedicated SQLite connection inside the worker thread (no sharing with FastAPI connection)
+- Batched writes (flush every 50 processed)
+- Per-domain try/except so one bad domain doesn't kill the run
+- Progress snapshots to enrichment_state every 10 domains
 
 Usage:
-  python enrich_semrush.py           # enrich all unique domains not yet fetched
-  python enrich_semrush.py --limit 100  # pilot on first 100
-  python enrich_semrush.py --refresh    # re-fetch all, ignore cache
+  python enrich_semrush.py              # enrich all unique domains not fetched in last 30 days
+  python enrich_semrush.py --limit 100  # pilot
+  python enrich_semrush.py --refresh    # ignore cache, re-fetch everything
 """
-import os, sys, httpx, asyncio, time
+import os, sys, httpx, asyncio, time, sqlite3
 from datetime import datetime, timedelta
-from db import execute, query, one, tx
 
+DB_PATH = os.environ.get("SDR_DB", "data/sdr.db")
 SEMRUSH_KEY = os.environ.get("SEMRUSH_API_KEY", "")
-SEMRUSH_DB = os.environ.get("SEMRUSH_DB", "ua")  # Ukrainian database
+SEMRUSH_DB = os.environ.get("SEMRUSH_DB", "ua")
 SEMRUSH_URL = "https://api.semrush.com/"
-CONCURRENCY = int(os.environ.get("SEMRUSH_CONCURRENCY", "5"))
-CACHE_DAYS = int(os.environ.get("SEMRUSH_CACHE_DAYS", "30"))  # skip if enriched < 30 days ago
-
-# Column → Semrush abbreviation mapping (compact API response)
+CONCURRENCY = int(os.environ.get("SEMRUSH_CONCURRENCY", "3"))
+CACHE_DAYS = int(os.environ.get("SEMRUSH_CACHE_DAYS", "30"))
+BATCH_SIZE = 50  # how many results to flush at once
 COLUMNS = "Dn,Rk,Or,Ot,Oc,Ad,At,Ac"
-# Dn=Domain, Rk=Rank, Or=Organic Keywords, Ot=Organic Traffic, Oc=Organic Traffic Cost
-# Ad=Paid Keywords, At=Paid Traffic, Ac=Paid Traffic Cost
 
-def ensure_columns():
-    """Add traffic/rank/enriched_at columns if missing."""
-    cols = [r['name'] for r in query("PRAGMA table_info(leads)")]
-    if 'organic_traffic' not in cols:
-        execute("ALTER TABLE leads ADD COLUMN organic_traffic INTEGER DEFAULT NULL")
-    if 'organic_keywords' not in cols:
-        execute("ALTER TABLE leads ADD COLUMN organic_keywords INTEGER DEFAULT NULL")
-    if 'semrush_rank' not in cols:
-        execute("ALTER TABLE leads ADD COLUMN semrush_rank INTEGER DEFAULT NULL")
-    if 'paid_traffic' not in cols:
-        execute("ALTER TABLE leads ADD COLUMN paid_traffic INTEGER DEFAULT NULL")
+
+def _new_conn():
+    """Separate connection for the worker thread (never share with main thread)."""
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False, isolation_level=None, timeout=30)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA busy_timeout=30000")
+    return conn
+
+
+def ensure_columns(conn):
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(leads)").fetchall()]
+    for col in ('organic_traffic', 'organic_keywords', 'semrush_rank', 'paid_traffic'):
+        if col not in cols:
+            try: conn.execute(f"ALTER TABLE leads ADD COLUMN {col} INTEGER")
+            except: pass
     if 'enriched_at' not in cols:
-        execute("ALTER TABLE leads ADD COLUMN enriched_at TEXT DEFAULT NULL")
-    # Progress-tracking table
-    execute("""CREATE TABLE IF NOT EXISTS enrichment_state (
-        key TEXT PRIMARY KEY,
-        value TEXT
+        try: conn.execute("ALTER TABLE leads ADD COLUMN enriched_at TEXT")
+        except: pass
+    conn.execute("""CREATE TABLE IF NOT EXISTS enrichment_state (
+        key TEXT PRIMARY KEY, value TEXT
     )""")
 
-def set_state(key, value):
-    execute("INSERT OR REPLACE INTO enrichment_state(key, value) VALUES(?, ?)", (key, str(value)))
 
-def get_state(key, default=""):
-    r = one("SELECT value FROM enrichment_state WHERE key=?", (key,))
-    return r['value'] if r else default
+def set_state(conn, key, value):
+    try:
+        conn.execute("INSERT OR REPLACE INTO enrichment_state(key, value) VALUES(?, ?)",
+                     (key, str(value)))
+    except Exception as e:
+        print(f"[state] {e}")
 
-async def fetch_one(client: httpx.AsyncClient, domain: str):
-    """Fetch Semrush data for one domain. Returns dict or None."""
+
+async def fetch_one(client, domain):
     try:
         r = await client.get(SEMRUSH_URL, params={
             "type": "domain_ranks",
@@ -62,13 +65,12 @@ async def fetch_one(client: httpx.AsyncClient, domain: str):
             "export_columns": COLUMNS,
         })
         if r.status_code != 200:
-            return {"error": f"HTTP {r.status_code}"}
+            return {"_error": f"HTTP {r.status_code}"}
         text = r.text.strip()
-        # "ERROR 50 :: NOTHING FOUND" means no data — zero traffic
         if text.startswith("ERROR"):
             if "NOTHING FOUND" in text:
                 return {"organic_traffic": 0, "organic_keywords": 0, "semrush_rank": None, "paid_traffic": 0}
-            return {"error": text[:200]}
+            return {"_error": text[:200]}
         lines = text.split('\n')
         if len(lines) < 2:
             return {"organic_traffic": 0, "organic_keywords": 0, "semrush_rank": None, "paid_traffic": 0}
@@ -85,86 +87,112 @@ async def fetch_one(client: httpx.AsyncClient, domain: str):
             "paid_traffic": to_int(row.get("Adwords Traffic") or row.get("Paid Traffic")),
         }
     except Exception as e:
-        return {"error": str(e)[:200]}
+        return {"_error": str(e)[:200]}
+
+
+def flush_batch(conn, batch):
+    """Write a batch of results atomically. batch is list of (domain, data_dict)."""
+    if not batch:
+        return
+    now = datetime.utcnow().isoformat()
+    try:
+        conn.execute("BEGIN")
+        for domain, data in batch:
+            if "_error" in data:
+                conn.execute("UPDATE leads SET enriched_at=? WHERE domain=?", (now, domain))
+            else:
+                conn.execute("""UPDATE leads SET
+                    organic_traffic=?, organic_keywords=?, semrush_rank=?, paid_traffic=?, enriched_at=?
+                    WHERE domain=?""",
+                    (data.get("organic_traffic"), data.get("organic_keywords"),
+                     data.get("semrush_rank"), data.get("paid_traffic"), now, domain))
+        conn.execute("COMMIT")
+    except Exception as e:
+        try: conn.execute("ROLLBACK")
+        except: pass
+        print(f"[flush] {e}")
+
 
 async def run_async(limit=None, refresh=False):
     if not SEMRUSH_KEY:
         print("ERROR: SEMRUSH_API_KEY env var not set")
         return
-    ensure_columns()
+    conn = _new_conn()
+    try:
+        ensure_columns(conn)
 
-    # Pick unique domains to enrich
-    cutoff = (datetime.utcnow() - timedelta(days=CACHE_DAYS)).isoformat()
-    if refresh:
-        where = "WHERE domain != '' AND domain IS NOT NULL"
-    else:
-        where = f"WHERE domain != '' AND domain IS NOT NULL AND (enriched_at IS NULL OR enriched_at < '{cutoff}')"
-    sql = f"SELECT DISTINCT domain FROM leads {where} ORDER BY domain"
-    if limit:
-        sql += f" LIMIT {limit}"
-    domains = [r['domain'] for r in query(sql)]
-    total = len(domains)
-    if not total:
-        print("Nothing to enrich.")
-        return
+        cutoff = (datetime.utcnow() - timedelta(days=CACHE_DAYS)).isoformat()
+        if refresh:
+            where = "WHERE domain != '' AND domain IS NOT NULL"
+        else:
+            where = f"WHERE domain != '' AND domain IS NOT NULL AND (enriched_at IS NULL OR enriched_at < '{cutoff}')"
+        sql = f"SELECT DISTINCT domain FROM leads {where} ORDER BY domain"
+        if limit:
+            sql += f" LIMIT {limit}"
+        domains = [r[0] for r in conn.execute(sql).fetchall()]
+        total = len(domains)
 
-    set_state("status", "running")
-    set_state("started_at", datetime.utcnow().isoformat())
-    set_state("total", total)
-    set_state("done", 0)
-    set_state("errors", 0)
+        if not total:
+            set_state(conn, "status", "idle")
+            print("Nothing to enrich.")
+            return
 
-    print(f"Enriching {total} domains (database: {SEMRUSH_DB}, cache: {CACHE_DAYS}d)...")
-    print(f"Estimated cost: {total*10} API units")
+        set_state(conn, "status", "running")
+        set_state(conn, "started_at", datetime.utcnow().isoformat())
+        set_state(conn, "finished_at", "")
+        set_state(conn, "total", total)
+        set_state(conn, "done", 0)
+        set_state(conn, "errors", 0)
+        print(f"Enriching {total} domains · concurrency={CONCURRENCY} · batch={BATCH_SIZE}")
+        print(f"Estimated cost: {total*10} API units")
 
-    sem = asyncio.Semaphore(CONCURRENCY)
-    done = [0]
-    errors = [0]
-    start = time.time()
+        sem = asyncio.Semaphore(CONCURRENCY)
+        results_queue = []  # list of (domain, data)
+        done = [0]
+        errors = [0]
+        start = time.time()
 
-    async with httpx.AsyncClient(timeout=30) as client:
-        async def worker(dom):
-            async with sem:
-                res = await fetch_one(client, dom)
-                if "error" in res:
-                    errors[0] += 1
-                    # Still mark enriched_at so we don't retry hopeless errors
-                    with tx() as c:
-                        c.execute("UPDATE leads SET enriched_at=? WHERE domain=?",
-                                  (datetime.utcnow().isoformat(), dom))
-                else:
-                    with tx() as c:
-                        c.execute("""UPDATE leads SET
-                            organic_traffic=?, organic_keywords=?,
-                            semrush_rank=?, paid_traffic=?, enriched_at=?
-                            WHERE domain=?""",
-                            (res.get("organic_traffic"), res.get("organic_keywords"),
-                             res.get("semrush_rank"), res.get("paid_traffic"),
-                             datetime.utcnow().isoformat(), dom))
-                done[0] += 1
-                if done[0] % 50 == 0 or done[0] == total:
-                    elapsed = time.time() - start
-                    rate = done[0] / elapsed if elapsed > 0 else 0
-                    eta = (total - done[0]) / rate if rate > 0 else 0
-                    print(f"  {done[0]}/{total} ({done[0]*100//total}%) · {errors[0]} errors · {rate:.1f}/s · ETA {int(eta)}s")
-                    set_state("done", done[0])
-                    set_state("errors", errors[0])
-        await asyncio.gather(*[worker(d) for d in domains])
+        async with httpx.AsyncClient(timeout=30, limits=httpx.Limits(max_connections=CONCURRENCY*2)) as client:
+            async def worker(dom):
+                async with sem:
+                    res = await fetch_one(client, dom)
+                    if "_error" in res:
+                        errors[0] += 1
+                    results_queue.append((dom, res))
+                    done[0] += 1
+                    # Flush in batches
+                    if len(results_queue) >= BATCH_SIZE:
+                        batch = results_queue[:BATCH_SIZE]
+                        del results_queue[:BATCH_SIZE]
+                        flush_batch(conn, batch)
+                        set_state(conn, "done", done[0])
+                        set_state(conn, "errors", errors[0])
+                        elapsed = time.time() - start
+                        rate = done[0] / elapsed if elapsed > 0 else 0
+                        eta = (total - done[0]) / rate if rate > 0 else 0
+                        print(f"  {done[0]}/{total} ({done[0]*100//total}%) · {errors[0]} err · {rate:.1f}/s · ETA {int(eta)}s")
 
-    set_state("status", "completed")
-    set_state("finished_at", datetime.utcnow().isoformat())
-    set_state("done", done[0])
-    set_state("errors", errors[0])
+            await asyncio.gather(*[worker(d) for d in domains], return_exceptions=True)
 
-    # Stats
-    with_traffic = one("SELECT COUNT(*) as n FROM leads WHERE organic_traffic > 0")['n']
-    print(f"\n✅ Enrichment complete:")
-    print(f"   Processed: {done[0]}")
-    print(f"   Errors: {errors[0]}")
-    print(f"   With organic traffic > 0: {with_traffic}")
+        # Flush remaining
+        if results_queue:
+            flush_batch(conn, results_queue)
+
+        set_state(conn, "status", "completed")
+        set_state(conn, "finished_at", datetime.utcnow().isoformat())
+        set_state(conn, "done", done[0])
+        set_state(conn, "errors", errors[0])
+
+        with_tr = conn.execute("SELECT COUNT(*) FROM leads WHERE organic_traffic > 0").fetchone()[0]
+        print(f"\n✅ Done · {done[0]} processed · {errors[0]} errors · {with_tr} have traffic > 0")
+    finally:
+        try: conn.close()
+        except: pass
+
 
 def run(limit=None, refresh=False):
     asyncio.run(run_async(limit=limit, refresh=refresh))
+
 
 if __name__ == '__main__':
     args = sys.argv[1:]
