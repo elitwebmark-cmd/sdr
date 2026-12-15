@@ -62,7 +62,16 @@
 </form>
 </div>
 
-<div class="card"><h2>📋 Результати · {{ total }}</h2>
+<div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+<span>📋 Результати · {{ total }}</span>
+<span style="font-size:11px;font-weight:700;color:#5A5A5A;text-transform:none;letter-spacing:0;">
+  Показувати:
+  {% for n in [25, 50, 100, 200, 500, 1000, 5000] %}
+    <a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}per_page={{ n }}&page=1"
+       style="display:inline-block;padding:3px 9px;margin-left:3px;background:{% if per_page == n %}#5A3F8C;color:#fff{% else %}#EDEDED;color:#000{% endif %};text-decoration:none;font-weight:800;font-size:11px;">{{ n if n < 1000 else '{:,}'.format(n).replace(',',' ') }}</a>
+  {% endfor %}
+</span>
+</h2>
 
 {% if request.state.user.role == 'admin' %}
 <div style="background:#F8F7FA;padding:12px;margin-bottom:12px;">
