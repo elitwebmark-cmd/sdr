@@ -40,11 +40,17 @@
 <form method="post" action="/admin/cleanup" style="display:inline;margin-left:8px;" onsubmit="if(!confirm('Видалити записи без реального домену (соц.мережі, email-провайдери, phone calls, popup-форми)? Приблизно -30% від бази.'))return false; this.querySelector('button').disabled=true; this.querySelector('button').textContent='⏳ Очистка...'">
   <button type="submit" style="background:#856404;color:#fff;border:0;padding:10px 18px;font-weight:800;font-size:12px;text-transform:uppercase;cursor:pointer;font-family:inherit;">🧹 Очистити від не-сайтів</button>
 </form>
+<form method="post" action="/admin/normalize-phones" style="display:inline;margin-left:8px;" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='⏳ Нормалізація...'">
+  <button type="submit" style="background:#0C5460;color:#fff;border:0;padding:10px 18px;font-weight:800;font-size:12px;text-transform:uppercase;cursor:pointer;font-family:inherit;">📞 Нормалізувати телефони</button>
+</form>
 <form method="post" action="/admin/clear" style="display:inline;margin-left:8px;" onsubmit="return confirm('Видалити ВСІ ліди з бази?')">
   <button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:10px 18px;font-weight:800;font-size:12px;text-transform:uppercase;cursor:pointer;font-family:inherit;">🗑 Очистити базу</button>
 </form>
 <p style="font-size:11px;color:#5A5A5A;margin-top:12px;">
-  <b>🧹 Очистити від не-сайтів</b> видаляє записи з доменами типу <code>instagram.com, facebook.com, youtube.com, t.me, gmail.com, wezom.com.ua, elit-web.ua</code> тощо, а також ліди без домену взагалі (телефонні дзвінки, popup-форми, «Сайта нет»). Залишаються тільки реальні сайти для аутрічу. Типово видаляє ~30%.
+  <b>🧹 Очистити від не-сайтів</b> видаляє записи з доменами типу <code>instagram.com, facebook.com, youtube.com, t.me, gmail.com, wezom.com.ua, elit-web.ua</code> тощо, а також ліди без домену взагалі. Залишаються тільки реальні сайти для аутрічу (~-30% бази).
+</p>
+<p style="font-size:11px;color:#5A5A5A;margin-top:6px;">
+  <b>📞 Нормалізувати телефони</b> — прибирає хвости типу <code>.0</code> (Excel float), <code>#ERROR!</code>, зводить формати до <code>+380XXXXXXXXX</code> (UA) або <code>+COUNTRYXXX...</code> (інші), дедуплікує номери в одному лідові.
 </p></div>
 
 <div class="card"><h2>📊 Поточна база</h2>

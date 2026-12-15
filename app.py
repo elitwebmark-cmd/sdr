@@ -236,6 +236,13 @@ async def admin_cleanup(_user: str = Depends(auth)):
     after = db.one("SELECT COUNT(*) as n FROM leads")['n']
     return RedirectResponse(f"/admin?msg=Cleanup+done:+{before}+-%3E+{after}+({before-after}+removed)", status_code=303)
 
+@app.post("/admin/normalize-phones")
+async def admin_normalize_phones(_user: str = Depends(auth)):
+    """Standardize phone numbers (strip .0, #ERROR, normalize to +380...)."""
+    import normalize_phones
+    normalize_phones.run()
+    return RedirectResponse("/admin?msg=Phones+normalized", status_code=303)
+
 @app.get("/api/stats")
 async def api_stats():
     return {
