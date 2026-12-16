@@ -71,13 +71,13 @@
 
 <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
 <span>📋 Результати · {{ total }}</span>
-<span style="font-size:11px;font-weight:700;color:#5A5A5A;text-transform:none;letter-spacing:0;">
+<span style="font-size:11px;font-weight:700;color:#fff;text-transform:none;letter-spacing:0;">
   <a href="#" onclick="document.body.classList.toggle('wide');localStorage.setItem('wide',document.body.classList.contains('wide')?'1':'');return false;" style="margin-right:8px;padding:3px 9px;background:#000;color:#fff;text-decoration:none;font-weight:800;" title="Розтягнути таблицю на всю ширину">📐</a>
   <a href="#" onclick="document.body.classList.toggle('compact');localStorage.setItem('compact',document.body.classList.contains('compact')?'1':'');return false;" style="margin-right:12px;padding:3px 9px;background:#000;color:#fff;text-decoration:none;font-weight:800;" title="Компактний режим (менший шрифт)">🔽</a>
   Показувати:
   {% for n in [25, 50, 100, 200, 500, 1000, 5000] %}
     <a href="?{% for k,v in params.items() %}{{ k }}={{ v|urlencode }}&{% endfor %}per_page={{ n }}&page=1"
-       style="display:inline-block;padding:3px 9px;margin-left:3px;background:{% if per_page == n %}#5A3F8C;color:#fff{% else %}#EDEDED;color:#000{% endif %};text-decoration:none;font-weight:800;font-size:11px;">{{ n if n < 1000 else '{:,}'.format(n).replace(',',' ') }}</a>
+       style="display:inline-block;padding:3px 9px;margin-left:3px;background:{% if per_page == n %}#FE391F;color:#fff{% else %}#1C1C1C;color:#fff{% endif %};text-decoration:none;font-weight:800;font-size:11px;border:1px solid #2A2A2A;">{{ n if n < 1000 else '{:,}'.format(n).replace(',',' ') }}</a>
   {% endfor %}
 </span>
 </h2>
@@ -92,15 +92,15 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
 <form method="post" action="/admin/assign" id="bulkForm" style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;">
 <input type="hidden" name="lead_ids" id="bulkLeadIds">
-<span style="font-size:12px;font-weight:800;align-self:center;padding:7px 0;">Обрано: <span id="bulkCount" style="color:#5A3F8C;font-size:14px;">0</span></span>
-<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#5A5A5A;display:flex;flex-direction:column;">SDR
-<select name="sdr_id" required style="padding:6px 8px;font-weight:700;border:2px solid #000;background:#fff;">
+<span style="font-size:12px;font-weight:800;align-self:center;padding:7px 0;color:#fff;">Обрано: <span id="bulkCount" style="color:#FEDA47;font-size:14px;">0</span></span>
+<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#fff;display:flex;flex-direction:column;">SDR
+<select name="sdr_id" required style="padding:6px 8px;font-weight:700;border:1px solid #2A2A2A;background:#1C1C1C;color:#fff;">
   <option value="">—</option>
   {% for s in sdrs %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
   <option value="unassign">🗑 Зняти призначення</option>
 </select></label>
-<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#5A5A5A;display:flex;flex-direction:column;">Пріоритет
-<select name="priority" style="padding:6px 8px;font-weight:700;border:2px solid #000;background:#fff;">
+<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#fff;display:flex;flex-direction:column;">Пріоритет
+<select name="priority" style="padding:6px 8px;font-weight:700;border:1px solid #2A2A2A;background:#1C1C1C;color:#fff;">
   <option value="normal">normal</option><option value="high">high</option><option value="urgent">urgent</option>
 </select></label>
 <button type="submit" class="btn primary" style="padding:8px 14px;">📋 Призначити</button>
@@ -114,13 +114,13 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 <hr style="border:0;border-top:1px dashed #CCC;margin:10px 0;">
 <form method="post" action="/admin/assign-filtered" style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;" onsubmit="return confirm('Призначити ВСІ {{ total }} лідів (або ліміт) за поточним фільтром?')">
 {% for k, v in params.items() %}{% if v and not k.startswith('_') and k != 'assigned_to' and k != 'sort' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-<span style="font-size:12px;font-weight:800;align-self:center;padding:7px 0;">🎯 Всі за фільтром → SDR:</span>
-<select name="sdr_id" required style="padding:6px 8px;font-weight:700;border:2px solid #000;">
+<span style="font-size:12px;font-weight:800;align-self:center;padding:7px 0;color:#fff;">🎯 Всі за фільтром → SDR:</span>
+<select name="sdr_id" required style="padding:6px 8px;font-weight:700;border:1px solid #2A2A2A;background:#1C1C1C;color:#fff;">
   <option value="">—</option>
   {% for s in sdrs %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
 </select>
-<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#5A5A5A;display:flex;flex-direction:column;">Макс
-<input name="limit" type="number" min="1" max="10000" placeholder="всі" style="width:90px;padding:6px 8px;font-weight:700;border:2px solid #000;"></label>
+<label style="font-size:9px;font-weight:800;text-transform:uppercase;color:#fff;display:flex;flex-direction:column;">Макс
+<input name="limit" type="number" min="1" max="10000" placeholder="всі" style="width:90px;padding:6px 8px;font-weight:700;border:1px solid #2A2A2A;background:#1C1C1C;color:#fff;"></label>
 <button type="submit" class="btn" style="padding:8px 14px;background:#856404;">🎯 Призначити ({{ total }})</button>
 </form>
 </div>
@@ -157,20 +157,20 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 {% if request.state.user.role == 'admin' %}<td class="cell-chk"><input type="checkbox" class="rowChk" value="{{ r.id }}" onchange="updateBulk()"></td>{% endif %}
 <td class="cell-sys">{% for src in (r.sources or r.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if r.merged_from and r.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:1px 5px;font-size:9px;font-weight:900;margin-left:2px;" title="Злито з {{ r.merged_from }} записів">×{{ r.merged_from }}</span>{% endif %}</td>
 <td class="cell-stat">{% set s = r.workflow_status or 'new' %}<span style="background:{{ status_color.get(s,'#5A5A5A') }};color:#fff;padding:3px 7px;font-size:10px;font-weight:800;">{{ status_label.get(s, s) }}</span>{% if r.priority == 'urgent' %} <span style="background:#FE391F;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">🔥</span>{% elif r.priority == 'high' %} <span style="background:#856404;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">▲</span>{% endif %}{% if r.due_date %}<div style="font-size:10px;color:#9F2D26;margin-top:2px;">⏰ {{ r.due_date }}</div>{% endif %}</td>
-<td class="cell-sdr">{% if r.assigned_to %}{% for s in sdrs %}{% if s.id == r.assigned_to %}<b style="color:#5A3F8C;font-size:11px;">{{ s.name }}</b>{% endif %}{% endfor %}{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
+<td class="cell-sdr">{% if r.assigned_to %}{% for s in sdrs %}{% if s.id == r.assigned_to %}<b style="color:#FEDA47;font-size:11px;">{{ s.name }}</b>{% endif %}{% endfor %}{% else %}<span style="color:#9A9A9A;">—</span>{% endif %}</td>
 <td class="cell-dom" title="{{ r.domain }}">{% if r.domain %}<a href="https://{{ r.domain }}" target="_blank" style="color:#fff;font-weight:800;font-size:12px;">{{ r.domain }}</a>{% endif %}</td>
-<td class="cell-tr">{% if r.organic_traffic is not none %}<b style="color:{% if r.organic_traffic > 10000 %}#0F6E56{% elif r.organic_traffic > 1000 %}#5A3F8C{% elif r.organic_traffic > 100 %}#856404{% else %}#9F2D26{% endif %};font-size:13px;" title="{% if r.semrush_rank %}Semrush Rank: {{ '{:,}'.format(r.semrush_rank).replace(',',' ') }} (світовий рейтинг — чим менше, тим популярніший){% else %}Organic traffic (Semrush, UA, міс.){% endif %}">{{ '{:,}'.format(r.organic_traffic).replace(',',' ') }}</b>{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
+<td class="cell-tr">{% if r.organic_traffic is not none %}<b style="color:{% if r.organic_traffic > 10000 %}#0F6E56{% elif r.organic_traffic > 1000 %}#FEDA47{% elif r.organic_traffic > 100 %}#FE8C47{% else %}#FE391F{% endif %};font-size:13px;" title="Organic traffic (Semrush, UA, міс.)">{{ '{:,}'.format(r.organic_traffic).replace(',',' ') }}</b>{% if r.semrush_rank %}<div style="font-size:9px;color:#fff;margin-top:2px;" title="Semrush Rank — світовий рейтинг сайту за трафіком. Чим менше, тим популярніший.">rank {{ '{:,}'.format(r.semrush_rank).replace(',',' ') }}</div>{% endif %}{% else %}<span style="color:#9A9A9A;">—</span>{% endif %}</td>
 <td class="cell-name"><b>{{ r.deal_name|truncate(42) }}</b>{% if r.contact_name %}<div style="font-size:10px;color:#fff;margin-top:2px;">👤 {{ r.contact_name|truncate(40) }}</div>{% endif %}</td>
-<td class="cell-phone" style="font-family:monospace;color:#000;" title="{{ r.phone }}">{{ r.phone|truncate(26, true) }}</td>
-<td class="cell-email" style="font-family:monospace;color:#000;" title="{{ r.email }}">{{ r.email|truncate(32, true) }}</td>
+<td class="cell-phone" style="font-family:monospace;color:#fff;" title="{{ r.phone }}">{{ r.phone|truncate(26, true) }}</td>
+<td class="cell-email" style="font-family:monospace;color:#fff;" title="{{ r.email }}">{{ r.email|truncate(32, true) }}</td>
 <td class="cell-icp" title="{{ r.icp }}">{{ r.icp|truncate(22) }}</td>
 <td class="cell-crmstage" title="{{ r.stage }}">{{ r.stage|truncate(22) }}</td>
 <td class="cell-react">
 {% set rl = (r.remind_later or '').lower() %}
 {% if rl in ('да','так','yes','true') %}<span style="background:#0F6E56;color:#fff;padding:2px 8px;font-weight:800;font-size:11px;">✓ Так</span>
 {% elif rl in ('нет','ні','no','false') %}<span style="background:#9F2D26;color:#fff;padding:2px 8px;font-weight:800;font-size:11px;">✗ Ні</span>
-{% elif rl %}<span style="font-size:10px;color:#5A5A5A;">{{ rl|truncate(14) }}</span>
-{% else %}<span style="color:#CCC;">—</span>{% endif %}
+{% elif rl %}<span style="font-size:10px;color:#fff;">{{ rl|truncate(14) }}</span>
+{% else %}<span style="color:#9A9A9A;">—</span>{% endif %}
 </td>
 <td class="cell-date">{{ r.created_date[:10] if r.created_date else '' }}</td>
 <td class="cell-date">{% if r.last_activity %}<b style="color:#0F6E56;">{{ r.last_activity[:10] }}</b>{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
@@ -178,11 +178,11 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 {% if r.hubspot_id %}<a href="https://app.hubspot.com/contacts/{{ hubspot_portal }}/record/0-3/{{ r.hubspot_id }}" target="_blank" title="HubSpot deal {{ r.hubspot_id }}" style="display:inline-block;padding:3px 7px;background:#FE391F;color:#fff;text-decoration:none;font-size:10px;font-weight:800;margin-right:3px;">HS</a>{% endif %}
 {% if r.kommo_id %}<a href="https://{{ kommo_subdomain }}.kommo.com/leads/detail/{{ r.kommo_id }}" target="_blank" title="Kommo lead {{ r.kommo_id }}" style="display:inline-block;padding:3px 7px;background:#5A3F8C;color:#fff;text-decoration:none;font-size:10px;font-weight:800;">KM</a>{% endif %}
 </td>
-<td class="cell-act"><a href="/lead/{{ r.id }}" style="color:#5A3F8C;font-weight:900;font-size:16px;">→</a></td>
+<td class="cell-act"><a href="/lead/{{ r.id }}" style="color:#FEDA47;font-weight:900;font-size:16px;">→</a></td>
 {% if request.state.user.role == 'admin' %}<td class="cell-act"><form method="post" action="/admin/lead/{{ r.id }}/delete" style="display:inline;" onsubmit="return confirm('Видалити лід {{ r.domain or r.deal_name|truncate(30) }}?')"><input type="hidden" name="return_to" value="{{ request.url.path }}?{{ request.url.query }}"><button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:3px 8px;font-weight:900;cursor:pointer;" title="Видалити">✕</button></form></td>{% endif %}
 </tr>
 {% endfor %}
-{% if not rows %}<tr><td colspan="17" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
+{% if not rows %}<tr><td colspan="17" style="text-align:center;padding:30px;color:#fff;">Нічого не знайдено</td></tr>{% endif %}
 </tbody></table>
 </div>
 
