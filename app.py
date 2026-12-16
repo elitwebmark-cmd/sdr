@@ -463,22 +463,34 @@ async def admin_assign_filtered(request: Request, _user: dict = Depends(require_
     return RedirectResponse(f"/?msg=Призначено+{n}+лідів+для+{sdr['name']}", status_code=303)
 
 # ============== DELETE LEADS ==============
+def _safe_return_to(return_to: str, default: str = "/"):
+    """Only allow local redirect (prevent open-redirect attacks)."""
+    if return_to and return_to.startswith('/') and not return_to.startswith('//'):
+        sep = '&' if '?' in return_to else '?'
+        return f"{return_to}{sep}msg="
+    return default + "?msg="
+
 @app.post("/admin/lead/{lead_id}/delete")
-async def admin_delete_lead(lead_id: int, _user: dict = Depends(require_admin)):
+async def admin_delete_lead(lead_id: int, _user: dict = Depends(require_admin),
+                            return_to: str = Form("/")):
     db.execute("DELETE FROM lead_activities WHERE lead_id = ?", (lead_id,))
     db.execute("DELETE FROM leads WHERE id = ?", (lead_id,))
-    return RedirectResponse("/?msg=Lead+deleted", status_code=303)
+    dest = _safe_return_to(return_to) + "Лід+видалено"
+    return RedirectResponse(dest, status_code=303)
 
 @app.post("/admin/leads/bulk-delete")
 async def admin_bulk_delete(_user: dict = Depends(require_admin),
-                            lead_ids: str = Form(...)):
+                            lead_ids: str = Form(...),
+                            return_to: str = Form("/")):
     ids = [int(x) for x in lead_ids.split(',') if x.strip().isdigit()]
     if not ids:
-        return RedirectResponse("/?msg=No+leads+selected", status_code=303)
+        dest = _safe_return_to(return_to) + "Не+обрано+лідів"
+        return RedirectResponse(dest, status_code=303)
     ph = ','.join(['?']*len(ids))
     db.execute(f"DELETE FROM lead_activities WHERE lead_id IN ({ph})", ids)
     db.execute(f"DELETE FROM leads WHERE id IN ({ph})", ids)
-    return RedirectResponse(f"/?msg=Deleted+{len(ids)}+leads", status_code=303)
+    dest = _safe_return_to(return_to) + f"Видалено+{len(ids)}+лідів"
+    return RedirectResponse(dest, status_code=303)
 
 # ============== TOUCHES ==============
 @app.post("/lead/{lead_id}/touch")

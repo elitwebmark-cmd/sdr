@@ -107,6 +107,7 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 </form>
 <form method="post" action="/admin/leads/bulk-delete" style="display:inline;" onsubmit="var n=document.getElementById('bulkCount').textContent; if(n==='0'){alert('Нічого не обрано');return false;} return confirm('Видалити '+n+' обраних лідів? Назавжди.');">
 <input type="hidden" name="lead_ids" id="delLeadIds">
+<input type="hidden" name="return_to" value="{{ request.url.path }}?{{ request.url.query }}">
 <button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:8px 14px;font-weight:800;font-size:12px;text-transform:uppercase;cursor:pointer;font-family:inherit;">🗑 Видалити обраних</button>
 </form>
 </div>
@@ -178,7 +179,7 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 {% if r.kommo_id %}<a href="https://{{ kommo_subdomain }}.kommo.com/leads/detail/{{ r.kommo_id }}" target="_blank" title="Kommo lead {{ r.kommo_id }}" style="display:inline-block;padding:3px 7px;background:#5A3F8C;color:#fff;text-decoration:none;font-size:10px;font-weight:800;">KM</a>{% endif %}
 </td>
 <td class="cell-act"><a href="/lead/{{ r.id }}" style="color:#5A3F8C;font-weight:900;font-size:16px;">→</a></td>
-{% if request.state.user.role == 'admin' %}<td class="cell-act"><form method="post" action="/admin/lead/{{ r.id }}/delete" style="display:inline;" onsubmit="return confirm('Видалити лід {{ r.domain or r.deal_name|truncate(30) }}?')"><button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:3px 8px;font-weight:900;cursor:pointer;" title="Видалити">✕</button></form></td>{% endif %}
+{% if request.state.user.role == 'admin' %}<td class="cell-act"><form method="post" action="/admin/lead/{{ r.id }}/delete" style="display:inline;" onsubmit="return confirm('Видалити лід {{ r.domain or r.deal_name|truncate(30) }}?')"><input type="hidden" name="return_to" value="{{ request.url.path }}?{{ request.url.query }}"><button type="submit" style="background:#9F2D26;color:#fff;border:0;padding:3px 8px;font-weight:900;cursor:pointer;" title="Видалити">✕</button></form></td>{% endif %}
 </tr>
 {% endfor %}
 {% if not rows %}<tr><td colspan="17" style="text-align:center;padding:30px;color:#5A5A5A;">Нічого не знайдено</td></tr>{% endif %}
