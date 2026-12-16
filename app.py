@@ -470,6 +470,19 @@ def _safe_return_to(return_to: str, default: str = "/"):
         return f"{return_to}{sep}msg="
     return default + "?msg="
 
+@app.post("/admin/lead/{lead_id}/remind")
+async def admin_set_remind(lead_id: int, _user: dict = Depends(require_admin),
+                           value: str = Form(""), return_to: str = Form("/")):
+    """Quick-update remind_later from the table dropdown."""
+    v = value.strip().lower()
+    if v in ('так', 'да', 'yes'): new_val = 'так'
+    elif v in ('ні', 'нет', 'no'): new_val = 'ні'
+    elif v == '': new_val = None
+    else: new_val = v
+    db.execute("UPDATE leads SET remind_later = ? WHERE id = ?", (new_val, lead_id))
+    dest = _safe_return_to(return_to) + "Reactivate+оновлено"
+    return RedirectResponse(dest, status_code=303)
+
 @app.post("/admin/lead/{lead_id}/delete")
 async def admin_delete_lead(lead_id: int, _user: dict = Depends(require_admin),
                             return_to: str = Form("/")):
