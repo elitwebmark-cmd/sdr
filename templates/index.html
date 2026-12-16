@@ -3,7 +3,7 @@
 {% block subtitle %}<b>{{ total }}</b> лідів · сторінка {{ page }}/{{ pages }}{% if request.state.user.role == 'sdr' %} · <span style="color:#FEDA47;">👤 твої ліди</span>{% endif %}{% endblock %}
 {% block body %}
 
-{% if request.query_params.get('msg') %}<div style="background:#FEDA47;color:#000;padding:10px 14px;margin-top:10px;font-weight:800;">✓ {{ request.query_params.get('msg') }}</div>{% endif %}
+{% if request.query_params.get('msg') %}<div class="msg">✓ {{ request.query_params.get('msg') }}</div>{% endif %}
 
 <div class="card"><h2>🔍 Фільтри</h2>
 <form method="get" action="/">
@@ -88,7 +88,7 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 </script>
 
 {% if request.state.user.role == 'admin' %}
-<div style="background:#F8F7FA;padding:12px;margin-bottom:12px;">
+<div style="background:#1C1C1C;padding:14px;margin-bottom:14px;border:1px solid #2A2A2A;">
 <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
 <form method="post" action="/admin/assign" id="bulkForm" style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;">
 <input type="hidden" name="lead_ids" id="bulkLeadIds">
