@@ -133,7 +133,7 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 <div class="scrollx">
 <table class="t leads">
 <thead><tr>
-{% if request.state.user.role == 'admin' %}<th><input type="checkbox" id="chkAll" onchange="toggleAll(this)"></th>{% endif %}
+{% if request.state.user.role == 'admin' %}<th class="cell-chk"><input type="checkbox" id="chkAll" onchange="toggleAll(this)"></th>{% endif %}
 <th>Системи</th>
 <th>{{ sortable('status','Статус') }}</th>
 <th>{{ sortable('assigned','Призначено') }}</th>
@@ -154,7 +154,7 @@ if(localStorage.getItem('compact')==='1')document.body.classList.add('compact');
 <tbody>
 {% for r in rows %}
 <tr>
-{% if request.state.user.role == 'admin' %}<td class="cell-act"><input type="checkbox" class="rowChk" value="{{ r.id }}" onchange="updateBulk()"></td>{% endif %}
+{% if request.state.user.role == 'admin' %}<td class="cell-chk"><input type="checkbox" class="rowChk" value="{{ r.id }}" onchange="updateBulk()"></td>{% endif %}
 <td class="cell-sys">{% for src in (r.sources or r.source_system).split(' | ') %}<span class="pill {{ src }}">{{ src }}</span> {% endfor %}{% if r.merged_from and r.merged_from > 1 %}<span style="background:#FEDA47;color:#000;padding:1px 5px;font-size:9px;font-weight:900;margin-left:2px;" title="Злито з {{ r.merged_from }} записів">×{{ r.merged_from }}</span>{% endif %}</td>
 <td class="cell-stat">{% set s = r.workflow_status or 'new' %}<span style="background:{{ status_color.get(s,'#5A5A5A') }};color:#fff;padding:3px 7px;font-size:10px;font-weight:800;">{{ status_label.get(s, s) }}</span>{% if r.priority == 'urgent' %} <span style="background:#FE391F;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">🔥</span>{% elif r.priority == 'high' %} <span style="background:#856404;color:#fff;padding:1px 5px;font-size:9px;font-weight:900;">▲</span>{% endif %}{% if r.due_date %}<div style="font-size:10px;color:#9F2D26;margin-top:2px;">⏰ {{ r.due_date }}</div>{% endif %}</td>
 <td class="cell-sdr">{% if r.assigned_to %}{% for s in sdrs %}{% if s.id == r.assigned_to %}<b style="color:#5A3F8C;font-size:11px;">{{ s.name }}</b>{% endif %}{% endfor %}{% else %}<span style="color:#CCC;">—</span>{% endif %}</td>
